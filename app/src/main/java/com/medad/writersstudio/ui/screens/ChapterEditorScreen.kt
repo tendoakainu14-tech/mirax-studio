@@ -2,17 +2,23 @@ package com.medad.writersstudio.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,7 +54,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -65,15 +70,21 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medad.writersstudio.data.CHAPTER_STATUSES
@@ -95,6 +106,7 @@ import com.medad.writersstudio.ui.theme.SkyInfo
 import com.medad.writersstudio.ui.theme.StudioSurface
 import com.medad.writersstudio.ui.theme.StudioSurfaceHigh
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +124,11 @@ fun ChapterEditorScreen(
         mutableStateOf(TextFieldValue(chapter.content, TextRange(chapter.content.length)))
     }
     var status by remember(chapter.id) { mutableStateOf(chapter.status) }
+    var isBodyFocused by remember { mutableStateOf(false) }
+
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val contentFocusRequester = remember { FocusRequester() }
 
     // Undo / Redo history
     val undoStack = remember(chapter.id) { mutableStateListOf<String>() }
@@ -179,143 +196,96 @@ fun ChapterEditorScreen(
     fun insertAtCursor(snippet: String, cursorBackOffset: Int = 0) {
         val current = contentField
         val sel = current.selection
-        val start = minOf(sel.start, sel.end)
-        val end = maxOf(sel.start, sel.end)
+        val start = minOf(sel.start, sel.end).coerceIn(0, current.text.length)
+        val end = maxOf(sel.start, sel.end).coerceIn(0, current.text.length)
         undoStack.add(current.text)
         redoStack.clear()
         val newText = current.text.substring(0, start) + snippet + current.text.substring(end)
         val newCursor = (start + snippet.length - cursorBackOffset).coerceIn(0, newText.length)
         contentField = TextFieldValue(newText, TextRange(newCursor))
         lastRecordedText = newText
-    }
-
-    Scaffold(
-        containerColor = canvasTheme.canvasColor,
-        bottomBar = {
-            if (!focusMode) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding()) {
-                    // Arabic Literary Quick-Insert Bar
-                    Surface(
-                        color = StudioSurfaceHigh,
-                        border = BorderStroke(0.5.dp, EditorialBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            QuickInsertChip("« »") { insertAtCursor("«»", cursorBackOffset = 1) }
-                            QuickInsertChip("— حوار") { insertAtCursor("\n— ") }
-                            QuickInsertChip("…") { insertAtCursor("…") }
-                            QuickInsertChip("،") { insertAtCursor("، ") }
-                            QuickInsertChip("؛") { insertAtCursor("؛ ") }
-                            QuickInsertChip("✦ فاصل مشهد") { insertAtCursor("\n\n✦  ✦  ✦\n\n") }
-                        }
-                    }
-
-                    // Live Editorial Status Bar
-                    Surface(
-                        color = StudioSurface,
-                        border = BorderStroke(1.dp, EditorialBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("$wordCount كلمة", color = GoldAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("$charCount حرف", color = InkMuted, fontSize = 12.sp)
-                                Text("$readingMins د قراءة", color = InkMuted, fontSize = 12.sp)
-                            }
-                            Text(
-                                text = saveLabel,
-                                color = if (saveLabel.contains("✓")) EmeraldOk else InkMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
+        runCatching { contentFocusRequester.requestFocus() }
+        scope.launch {
+            delay(60)
+            if (newCursor >= newText.length - snippet.length - 4) {
+                scrollState.animateScrollTo(scrollState.maxValue)
             }
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding()
-        ) {
-            // Pro Editor Top Toolbar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        onSaveChapter(title, summary, contentField.text, status)
-                        onBack()
-                    }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع", tint = InkWhite)
-                    }
+    }
 
-                    if (!focusMode) {
-                        IconButton(
-                            onClick = {
-                                if (undoStack.isNotEmpty()) {
-                                    redoStack.add(contentField.text)
-                                    val prev = undoStack.removeAt(undoStack.lastIndex)
-                                    contentField = TextFieldValue(prev, TextRange(prev.length))
-                                    lastRecordedText = prev
-                                }
-                            },
-                            enabled = undoStack.isNotEmpty(),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.Undo,
-                                contentDescription = "تراجع",
-                                tint = if (undoStack.isNotEmpty()) InkWhite else EditorialBorder,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                if (redoStack.isNotEmpty()) {
-                                    undoStack.add(contentField.text)
-                                    val next = redoStack.removeAt(redoStack.lastIndex)
-                                    contentField = TextFieldValue(next, TextRange(next.length))
-                                    lastRecordedText = next
-                                }
-                            },
-                            enabled = redoStack.isNotEmpty(),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.Redo,
-                                contentDescription = "إعادة",
-                                tint = if (redoStack.isNotEmpty()) InkWhite else EditorialBorder,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+    // Single-source-of-truth IME & system bar layout: writing area ALWAYS fills visible space above keyboard!
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(canvasTheme.canvasColor)
+            .systemBarsPadding()
+            .imePadding()
+    ) {
+        // 1. Pro Editor Top Toolbar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(StudioSurface.copy(alpha = 0.7f))
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = {
+                    onSaveChapter(title, summary, contentField.text, status)
+                    onBack()
+                }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع", tint = InkWhite)
                 }
 
                 if (!focusMode) {
+                    IconButton(
+                        onClick = {
+                            if (undoStack.isNotEmpty()) {
+                                redoStack.add(contentField.text)
+                                val prev = undoStack.removeAt(undoStack.lastIndex)
+                                contentField = TextFieldValue(prev, TextRange(prev.length))
+                                lastRecordedText = prev
+                            }
+                        },
+                        enabled = undoStack.isNotEmpty(),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Undo,
+                            contentDescription = "تراجع",
+                            tint = if (undoStack.isNotEmpty()) InkWhite else EditorialBorder,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (redoStack.isNotEmpty()) {
+                                undoStack.add(contentField.text)
+                                val next = redoStack.removeAt(redoStack.lastIndex)
+                                contentField = TextFieldValue(next, TextRange(next.length))
+                                lastRecordedText = next
+                            }
+                        },
+                        enabled = redoStack.isNotEmpty(),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Redo,
+                            contentDescription = "إعادة",
+                            tint = if (redoStack.isNotEmpty()) InkWhite else EditorialBorder,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            if (!focusMode) {
+                Box {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
                         color = GoldContainer,
-                        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.4f)),
+                        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.45f)),
                         onClick = { statusMenuExpanded = true }
                     ) {
                         Text(
@@ -325,294 +295,414 @@ fun ChapterEditorScreen(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
-                        DropdownMenu(
-                            expanded = statusMenuExpanded,
-                            onDismissRequest = { statusMenuExpanded = false },
-                            containerColor = StudioSurfaceHigh
-                        ) {
-                            CHAPTER_STATUSES.forEach { st ->
-                                DropdownMenuItem(
-                                    text = { Text(st, color = InkWhite) },
-                                    trailingIcon = {
-                                        if (st == status) Icon(Icons.Rounded.Check, null, tint = GoldAccent)
-                                    },
-                                    onClick = {
-                                        status = st
-                                        statusMenuExpanded = false
-                                    }
-                                )
-                            }
+                    }
+                    DropdownMenu(
+                        expanded = statusMenuExpanded,
+                        onDismissRequest = { statusMenuExpanded = false },
+                        containerColor = StudioSurfaceHigh
+                    ) {
+                        CHAPTER_STATUSES.forEach { st ->
+                            DropdownMenuItem(
+                                text = { Text(st, color = InkWhite) },
+                                trailingIcon = {
+                                    if (st == status) Icon(Icons.Rounded.Check, null, tint = GoldAccent)
+                                },
+                                onClick = {
+                                    status = st
+                                    statusMenuExpanded = false
+                                }
+                            )
                         }
                     }
                 }
+            }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!focusMode) {
-                        IconButton(onClick = { showSprintBar = !showSprintBar }, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                Icons.Rounded.Timer,
-                                contentDescription = "مؤقت الكتابة",
-                                tint = if (sprintRunning || showSprintBar) GoldAccent else InkMuted,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(onClick = { showFindReplace = !showFindReplace }, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                Icons.Rounded.FindReplace,
-                                contentDescription = "بحث واستبدال",
-                                tint = if (showFindReplace) GoldAccent else InkMuted,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        IconButton(onClick = { showAppearanceSheet = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.FormatSize, contentDescription = "المظهر والخط", tint = InkWhite, modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(onClick = { showBibleSheet = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Book, contentDescription = "مرجع الرواية", tint = GoldAccent, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                    IconButton(onClick = { focusMode = !focusMode }, modifier = Modifier.size(36.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!focusMode) {
+                    IconButton(onClick = { showSprintBar = !showSprintBar }, modifier = Modifier.size(36.dp)) {
                         Icon(
-                            imageVector = if (focusMode) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
-                            contentDescription = "وضع التركيز",
-                            tint = if (focusMode) GoldAccent else InkMuted,
+                            Icons.Rounded.Timer,
+                            contentDescription = "مؤقت الكتابة",
+                            tint = if (sprintRunning || showSprintBar) GoldAccent else InkMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
+                    IconButton(onClick = { showFindReplace = !showFindReplace }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Rounded.FindReplace,
+                            contentDescription = "بحث واستبدال",
+                            tint = if (showFindReplace) GoldAccent else InkMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(onClick = { showAppearanceSheet = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.FormatSize, contentDescription = "المظهر والخط", tint = InkWhite, modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = { showBibleSheet = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.Book, contentDescription = "مرجع الرواية", tint = GoldAccent, modifier = Modifier.size(20.dp))
+                    }
+                }
+                IconButton(onClick = { focusMode = !focusMode }, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = if (focusMode) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                        contentDescription = "وضع التركيز",
+                        tint = if (focusMode) GoldAccent else InkMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
+        }
 
-            // Writing Sprint Timer Bar
-            AnimatedVisibility(visible = showSprintBar && !focusMode) {
-                val mins = sprintRemainingSec / 60
-                val secs = sprintRemainingSec % 60
-                Surface(
-                    color = StudioSurface,
-                    border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.35f)),
-                    shape = RoundedCornerShape(14.dp),
+        // 2. Writing Sprint Timer Bar
+        AnimatedVisibility(visible = showSprintBar && !focusMode) {
+            val mins = sprintRemainingSec / 60
+            val secs = sprintRemainingSec % 60
+            Surface(
+                color = StudioSurface,
+                border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                text = "%02d:%02d".format(mins, secs),
-                                color = GoldAccent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            )
-                            Text(
-                                text = "+$sessionWordGain كلمة في هذه الجلسة",
-                                color = EmeraldOk,
-                                fontSize = 11.sp
-                            )
-                        }
+                    Column {
+                        Text(
+                            text = "%02d:%02d".format(mins, secs),
+                            color = GoldAccent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
+                        )
+                        Text(
+                            text = "+$sessionWordGain كلمة في هذه الجلسة",
+                            color = EmeraldOk,
+                            fontSize = 11.sp
+                        )
+                    }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf(15, 25, 45).forEach { m ->
-                                FilterChip(
-                                    selected = sprintDurationSec == m * 60,
-                                    onClick = {
-                                        sprintRunning = false
-                                        sprintDurationSec = m * 60
-                                        sprintRemainingSec = m * 60
-                                        sprintStartWords = wordCount
-                                    },
-                                    label = { Text("${m}د", fontSize = 11.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = GoldContainer,
-                                        selectedLabelColor = GoldAccent,
-                                        containerColor = ObsidianBg,
-                                        labelColor = InkMuted
-                                    )
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    if (!sprintRunning && sprintRemainingSec == sprintDurationSec) {
-                                        sprintStartWords = wordCount
-                                    }
-                                    sprintRunning = !sprintRunning
-                                },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (sprintRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = "تشغيل/إيقاف",
-                                    tint = GoldAccent
-                                )
-                            }
-                            IconButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf(15, 25, 45).forEach { m ->
+                            FilterChip(
+                                selected = sprintDurationSec == m * 60,
                                 onClick = {
                                     sprintRunning = false
-                                    sprintRemainingSec = sprintDurationSec
+                                    sprintDurationSec = m * 60
+                                    sprintRemainingSec = m * 60
                                     sprintStartWords = wordCount
                                 },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "إعادة ضبط", tint = InkMuted, modifier = Modifier.size(18.dp))
-                            }
+                                label = { Text("${m}د", fontSize = 11.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = GoldContainer,
+                                    selectedLabelColor = GoldAccent,
+                                    containerColor = ObsidianBg,
+                                    labelColor = InkMuted
+                                )
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (!sprintRunning && sprintRemainingSec == sprintDurationSec) {
+                                    sprintStartWords = wordCount
+                                }
+                                sprintRunning = !sprintRunning
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (sprintRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = "تشغيل/إيقاف",
+                                tint = GoldAccent
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                sprintRunning = false
+                                sprintRemainingSec = sprintDurationSec
+                                sprintStartWords = wordCount
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "إعادة ضبط", tint = InkMuted, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
+        }
 
-            // Find & Replace Bar
-            AnimatedVisibility(visible = showFindReplace && !focusMode) {
-                val matchCount = remember(contentField.text, findQuery) {
-                    if (findQuery.isBlank()) 0
-                    else Regex(Regex.escape(findQuery), RegexOption.IGNORE_CASE).findAll(contentField.text).count()
-                }
-                Surface(
-                    color = StudioSurface,
-                    border = BorderStroke(1.dp, EditorialBorder),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = findQuery,
-                                onValueChange = { findQuery = it },
-                                placeholder = { Text("بحث في الفصل...", fontSize = 12.sp) },
-                                singleLine = true,
-                                colors = editorialTextFieldColors(),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "$matchCount نتيجة",
-                                color = if (matchCount > 0) GoldAccent else InkMuted,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            IconButton(onClick = { showFindReplace = false }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Rounded.Close, null, tint = InkMuted, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = replaceQuery,
-                                onValueChange = { replaceQuery = it },
-                                placeholder = { Text("استبدال بـ...", fontSize = 12.sp) },
-                                singleLine = true,
-                                colors = editorialTextFieldColors(),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(
-                                onClick = {
-                                    if (findQuery.isNotBlank() && matchCount > 0) {
-                                        undoStack.add(contentField.text)
-                                        redoStack.clear()
-                                        val replaced = contentField.text.replace(findQuery, replaceQuery, ignoreCase = true)
-                                        contentField = TextFieldValue(replaced, TextRange(replaced.length))
-                                        lastRecordedText = replaced
-                                    }
-                                },
-                                enabled = findQuery.isNotBlank() && matchCount > 0,
-                                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = ObsidianBg),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text("استبدال الكل", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
+        // 3. Find & Replace Bar
+        AnimatedVisibility(visible = showFindReplace && !focusMode) {
+            val matchCount = remember(contentField.text, findQuery) {
+                if (findQuery.isBlank()) 0
+                else Regex(Regex.escape(findQuery), RegexOption.IGNORE_CASE).findAll(contentField.text).count()
             }
-
-            // Writing Canvas
-            Column(
+            Surface(
+                color = StudioSurface,
+                border = BorderStroke(1.dp, EditorialBorder),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 12.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = findQuery,
+                            onValueChange = { findQuery = it },
+                            placeholder = { Text("بحث في الفصل...", fontSize = 12.sp) },
+                            singleLine = true,
+                            colors = editorialTextFieldColors(),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "$matchCount نتيجة",
+                            color = if (matchCount > 0) GoldAccent else InkMuted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        IconButton(onClick = { showFindReplace = false }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.Close, null, tint = InkMuted, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = replaceQuery,
+                            onValueChange = { replaceQuery = it },
+                            placeholder = { Text("استبدال بـ...", fontSize = 12.sp) },
+                            singleLine = true,
+                            colors = editorialTextFieldColors(),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                if (findQuery.isNotBlank() && matchCount > 0) {
+                                    undoStack.add(contentField.text)
+                                    redoStack.clear()
+                                    val replaced = contentField.text.replace(findQuery, replaceQuery, ignoreCase = true)
+                                    contentField = TextFieldValue(replaced, TextRange(replaced.length))
+                                    lastRecordedText = replaced
+                                }
+                            },
+                            enabled = findQuery.isNotBlank() && matchCount > 0,
+                            colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = ObsidianBg),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("استبدال الكل", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Main Writing Area — fills exact visible space above keyboard & never clips text!
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            // Chapter Title & Summary Header
+            BasicTextField(
+                value = title,
+                onValueChange = { title = it },
+                textStyle = TextStyle(
+                    color = canvasTheme.titleColor,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 23.sp,
+                    lineHeight = 32.sp,
+                    textDirection = TextDirection.Rtl,
+                    textAlign = TextAlign.Start
+                ),
+                cursorBrush = SolidColor(GoldAccent),
+                decorationBox = { inner ->
+                    if (title.isEmpty()) {
+                        Text(
+                            "عنوان الفصل...",
+                            color = InkMuted.copy(alpha = 0.55f),
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 23.sp
+                        )
+                    }
+                    inner()
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (!focusMode) {
+                Spacer(modifier = Modifier.height(6.dp))
                 BasicTextField(
-                    value = title,
-                    onValueChange = { title = it },
+                    value = summary,
+                    onValueChange = { summary = it },
                     textStyle = TextStyle(
-                        color = canvasTheme.titleColor,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        lineHeight = 34.sp
+                        color = InkMuted,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        textDirection = TextDirection.Rtl,
+                        textAlign = TextAlign.Start
                     ),
                     cursorBrush = SolidColor(GoldAccent),
                     decorationBox = { inner ->
-                        if (title.isEmpty()) {
+                        if (summary.isEmpty()) {
                             Text(
-                                "عنوان الفصل...",
-                                color = InkMuted.copy(alpha = 0.5f),
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 24.sp
+                                "ملخص سريع لأحداث الفصل (اختياري)...",
+                                color = InkMuted.copy(alpha = 0.45f),
+                                fontSize = 13.sp
                             )
                         }
                         inner()
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
 
-                if (!focusMode) {
-                    Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Clearly framed, unmistakable high-contrast Writing Sheet
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = StudioSurface.copy(alpha = 0.55f),
+                border = BorderStroke(
+                    width = if (isBodyFocused) 1.5.dp else 1.dp,
+                    color = if (isBodyFocused) GoldAccent.copy(alpha = 0.65f) else EditorialBorder
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 280.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        runCatching { contentFocusRequester.requestFocus() }
+                    }
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    if (!focusMode) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "نص الفصل",
+                                color = if (isBodyFocused) GoldAccent else InkMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "$wordCount كلمة",
+                                color = InkMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HorizontalDivider(color = EditorialBorder.copy(alpha = 0.55f))
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
                     BasicTextField(
-                        value = summary,
-                        onValueChange = { summary = it },
+                        value = contentField,
+                        onValueChange = { contentField = it },
                         textStyle = TextStyle(
-                            color = InkMuted,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp
+                            color = canvasTheme.textColor,
+                            fontFamily = editorFontFamily,
+                            fontSize = settings.editorFontSizeSp.sp,
+                            lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp,
+                            textDirection = TextDirection.Rtl,
+                            textAlign = TextAlign.Start
                         ),
                         cursorBrush = SolidColor(GoldAccent),
                         decorationBox = { inner ->
-                            if (summary.isEmpty()) {
-                                Text("أضف ملخصاً مختصراً لأحداث هذا الفصل (اختياري)...", color = InkMuted.copy(alpha = 0.4f), fontSize = 13.sp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 220.dp)
+                            ) {
+                                if (contentField.text.isEmpty()) {
+                                    Text(
+                                        text = "اضغط هنا لبدء كتابة الفصل...\nكل كلمة تُحفظ تلقائياً في ميراكس استوديو.",
+                                        color = InkMuted.copy(alpha = 0.6f),
+                                        fontFamily = editorFontFamily,
+                                        fontSize = settings.editorFontSizeSp.sp,
+                                        lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp
+                                    )
+                                }
+                                inner()
                             }
-                            inner()
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(contentFocusRequester)
+                            .onFocusChanged { isBodyFocused = it.isFocused }
                     )
                 }
+            }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = EditorialBorder.copy(alpha = 0.65f))
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+        }
 
-                BasicTextField(
-                    value = contentField,
-                    onValueChange = { contentField = it },
-                    textStyle = TextStyle(
-                        color = canvasTheme.textColor,
-                        fontFamily = editorFontFamily,
-                        fontSize = settings.editorFontSizeSp.sp,
-                        lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp
-                    ),
-                    cursorBrush = SolidColor(GoldAccent),
-                    decorationBox = { inner ->
-                        if (contentField.text.isEmpty()) {
-                            Text(
-                                "ابدأ كتابة مشهدك هنا... كل كلمة تُحفظ تلقائياً في ميراكس استوديو.",
-                                color = InkMuted.copy(alpha = 0.42f),
-                                fontFamily = editorFontFamily,
-                                fontSize = settings.editorFontSizeSp.sp,
-                                lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp
-                            )
-                        }
-                        inner()
-                    },
+        // 5. Bottom Arabic Literary Quick-Insert Bar + Status Bar (sits cleanly right above keyboard)
+        if (!focusMode) {
+            Surface(
+                color = StudioSurfaceHigh,
+                border = BorderStroke(0.5.dp, EditorialBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(560.dp)
-                )
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    QuickInsertChip("« »") { insertAtCursor("«»", cursorBackOffset = 1) }
+                    QuickInsertChip("— حوار") {
+                        val prefix = if (contentField.text.isEmpty() || contentField.text.endsWith("\n")) "— " else "\n— "
+                        insertAtCursor(prefix)
+                    }
+                    QuickInsertChip("…") { insertAtCursor("…") }
+                    QuickInsertChip("،") { insertAtCursor("، ") }
+                    QuickInsertChip("؛") { insertAtCursor("؛ ") }
+                    QuickInsertChip("✦ فاصل مشهد") {
+                        val prefix = if (contentField.text.isEmpty()) "✦  ✦  ✦\n\n" else "\n\n✦  ✦  ✦\n\n"
+                        insertAtCursor(prefix)
+                    }
+                }
+            }
+
+            Surface(
+                color = StudioSurface,
+                border = BorderStroke(1.dp, EditorialBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("$wordCount كلمة", color = GoldAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("$charCount حرف", color = InkMuted, fontSize = 12.sp)
+                        Text("$readingMins د قراءة", color = InkMuted, fontSize = 12.sp)
+                    }
+                    Text(
+                        text = saveLabel,
+                        color = if (saveLabel.contains("✓")) EmeraldOk else InkMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }
@@ -834,16 +924,16 @@ fun ChapterEditorScreen(
 private fun QuickInsertChip(label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         color = ObsidianBg,
-        border = BorderStroke(1.dp, EditorialBorder)
+        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.35f))
     ) {
         Text(
             text = label,
             color = InkWhite,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
 }

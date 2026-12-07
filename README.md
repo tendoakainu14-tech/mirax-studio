@@ -1,6 +1,6 @@
-# ميراكس استوديو — Mirax Studio (`v2.0.0-alpha.1`)
+# ميراكس استوديو — Mirax Studio (`v2.0.0-alpha.2`)
 
-![Status](https://img.shields.io/badge/Release-Alpha%20v2.0.0--alpha.1-E5B869?style=for-the-badge)
+![Status](https://img.shields.io/badge/Release-Alpha%20v2.0.0--alpha.2-E5B869?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-4ADE80?style=for-the-badge)
 ![Stack](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge)
 
