@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open book base wings in muted metallic gold -->
+    <path
+        android:fillColor="#C59341"
+        android:pathData="M24,64 C33,59 44,61 52,68 L52,77 C44,71 33,69 24,73 Z" />
+    <path
+        android:fillColor="#C59341"
+        android:pathData="M84,64 C75,59 64,61 56,68 L56,77 C64,71 75,69 84,73 Z" />
+    <!-- Luxury fountain pen nib rising from the book -->
+    <path
+        android:fillColor="#F0C87A"
+        android:pathData="M54,23 L68,50 L60,67 L48,67 L40,50 Z" />
+    <path
+        android:fillColor="#0B0D12"
+        android:strokeColor="#0B0D12"
+        android:strokeWidth="2.4"
+        android:pathData="M54,23 L54,48" />
+    <path
+        android:fillColor="#0B0D12"
+        android:pathData="M54,46 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" />
+    <!-- Subtle editorial sparkle star above nib -->
+    <path
+        android:fillColor="#F7DC9F"
+        android:pathData="M54,15 L55.5,18.5 L59,20 L55.5,21.5 L54,25 L52.5,21.5 L49,20 L52.5,18.5 Z" />
+</vector>

@@ -1,0 +1,14 @@
+# Gradle & Android build artifacts
+.gradle/
+build/
+app/build/
+release/
+local.properties
+*.iml
+.idea/
+.DS_Store
+Thumbs.db
+
+# Never commit signing keystores to GitHub
+*.jks
+*.keystore
