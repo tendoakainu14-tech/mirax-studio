@@ -23,7 +23,8 @@ data class StudioSettings(
     val onlineAccessToken: String = "",
     val onlineUserId: String = "",
     val onlineUserEmail: String = "",
-    val onlinePenName: String = ""
+    val onlinePenName: String = "",
+    val onlineRole: String = "user"
 )
 
 @Serializable

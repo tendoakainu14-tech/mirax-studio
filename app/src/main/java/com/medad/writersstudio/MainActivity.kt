@@ -217,8 +217,8 @@ fun MiraxStudioRoot(
                     onReportNovel = { novelId, reason, onComplete ->
                         viewModel.reportOnlineNovel(novelId, reason, onComplete)
                     },
-                    onAdminLogin = { passcode, onComplete ->
-                        viewModel.adminLogin(passcode, onComplete)
+                    onAdminLogin = { passcode, email, penName, onComplete ->
+                        viewModel.adminLogin(passcode, email, penName, onComplete)
                     },
                     onLoadAdminDashboard = { adminToken, onComplete ->
                         viewModel.loadAdminDashboard(adminToken, onComplete)

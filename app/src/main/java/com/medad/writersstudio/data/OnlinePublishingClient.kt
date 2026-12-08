@@ -1,5 +1,7 @@
 package com.medad.writersstudio.data
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,6 +18,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,6 +31,7 @@ data class OnlineAuthResult(
     val userId: String,
     val email: String,
     val penName: String,
+    val role: String = "user",
     val points: Int = 0,
     val level: Int = 1,
     val rank: String = "قارئ مبتدئ",
@@ -123,11 +127,6 @@ data class OnlineNovelDetails(
     val comments: List<OnlineComment>
 )
 
-/**
- * Hardened Live Client for Mirax Studio Cloud (https://mirax-studio-cloud.vercel.app).
- * Enforces HTTPS-only, never embeds admin secrets or server credentials, and supports
- * Points/Levels/Ranks, User Profiles, Plagiarism Reporting, and Server-Verified Moderation.
- */
 class OnlinePublishingClient(
     private val baseUrl: String = MIRAX_CLOUD_BASE_URL
 ) {
@@ -184,13 +183,11 @@ class OnlinePublishingClient(
     ): Result<OnlineUserProfile> = withContext(Dispatchers.IO) {
         runCatching {
             require(accessToken.isNotBlank()) { "يرجى تسجيل الدخول أولاً." }
-            var avatarBase64: String? = null
-            if (!avatarPath.isNullOrBlank()) {
-                val file = File(avatarPath)
-                if (file.exists() && file.length() in 1..(2 * 1024 * 1024)) {
-                    avatarBase64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-                }
-            }
+            val avatarBase64 = if (!avatarPath.isNullOrBlank()) {
+                encodeResizedJpegBase64(avatarPath, maxDimension = 512, quality = 82)
+                    ?: error("تعذّر معالجة الصورة المختارة.")
+            } else null
+
             val payload = buildJsonObject {
                 if (bio != null) put("bio", bio.trim())
                 if (avatarBase64 != null) put("avatarBase64", avatarBase64)
@@ -243,13 +240,9 @@ class OnlinePublishingClient(
 
             val onlineNovelId = novel.publishedOnlineId?.takeIf { it.isNotBlank() } ?: novel.id
 
-            var coverBase64: String? = null
-            if (includeCover && !novel.coverImagePath.isNullOrBlank()) {
-                val file = File(novel.coverImagePath)
-                if (file.exists() && file.length() in 1..(2 * 1024 * 1024)) {
-                    coverBase64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-                }
-            }
+            val coverBase64 = if (includeCover && !novel.coverImagePath.isNullOrBlank()) {
+                encodeResizedJpegBase64(novel.coverImagePath, maxDimension = 960, quality = 82)
+            } else null
 
             val chaptersJson: JsonArray = buildJsonArray {
                 chaptersToPublish.forEachIndexed { idx, ch ->
@@ -339,20 +332,22 @@ class OnlinePublishingClient(
         }
     }
 
-    // ── Hidden Moderator API (Verified strictly server-side) ────────────────
+    // ── Hidden Moderator API (Returns full persistent Admin session) ────────
 
-    suspend fun adminLogin(passcode: String): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            val payload = buildJsonObject {
-                put("action", "login")
-                put("passcode", passcode)
-            }.toString()
-            val (code, body) = request("POST", "$baseUrl/api/admin", body = payload)
-            if (code !in 200..299) error(parseError(body, "كلمة سر المشرفين غير صحيحة ($code)."))
-            val obj = json.parseToJsonElement(body).jsonObject
-            obj["adminToken"]?.jsonPrimitive?.contentOrNull ?: error("تعذّر فتح لوحة المشرفين.")
+    suspend fun adminLogin(passcode: String, email: String = "", penName: String = ""): Result<OnlineAuthResult> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val payload = buildJsonObject {
+                    put("action", "login")
+                    put("passcode", passcode)
+                    if (email.isNotBlank()) put("email", email.trim())
+                    if (penName.isNotBlank()) put("penName", penName.trim())
+                }.toString()
+                val (code, body) = request("POST", "$baseUrl/api/admin", body = payload)
+                if (code !in 200..299) error(parseError(body, "كلمة سر المشرفين غير صحيحة ($code)."))
+                parseAuthResult(body, defaultRole = "admin")
+            }
         }
-    }
 
     suspend fun fetchAdminDashboard(adminToken: String): Result<AdminDashboardData> = withContext(Dispatchers.IO) {
         runCatching {
@@ -399,15 +394,53 @@ class OnlinePublishingClient(
         }
     }
 
-    private fun parseAuthResult(body: String): OnlineAuthResult {
+    /**
+     * Automatically scales down & compresses large gallery/camera images (e.g. 8MB Samsung photos)
+     * into crisp lightweight JPEG bytes so avatar & cover uploads ALWAYS succeed rapidly.
+     */
+    private fun encodeResizedJpegBase64(filePath: String, maxDimension: Int, quality: Int): String? {
+        val file = File(filePath)
+        if (!file.exists()) return null
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxDimension * 2 || bounds.outHeight / sampleSize > maxDimension * 2) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = BitmapFactory.decodeFile(file.absolutePath, decodeOpts) ?: return@runCatching null
+            val scale = minOf(
+                maxDimension.toFloat() / decoded.width.coerceAtLeast(1),
+                maxDimension.toFloat() / decoded.height.coerceAtLeast(1),
+                1f
+            )
+            val finalBmp = if (scale < 1f) {
+                val w = (decoded.width * scale).toInt().coerceAtLeast(1)
+                val h = (decoded.height * scale).toInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(decoded, w, h, true).also {
+                    if (it != decoded) decoded.recycle()
+                }
+            } else decoded
+
+            val out = ByteArrayOutputStream()
+            finalBmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            finalBmp.recycle()
+            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        }.getOrNull()
+    }
+
+    private fun parseAuthResult(body: String, defaultRole: String = "user"): OnlineAuthResult {
         val obj = json.parseToJsonElement(body).jsonObject
         val token = obj["accessToken"]?.jsonPrimitive?.contentOrNull
+            ?: obj["adminToken"]?.jsonPrimitive?.contentOrNull
             ?: error("استجابة غير متوقعة من السيرفر.")
         return OnlineAuthResult(
             accessToken = token,
             userId = obj["userId"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             email = obj["email"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             penName = obj["penName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            role = obj["role"]?.jsonPrimitive?.contentOrNull ?: defaultRole,
             points = obj["points"]?.jsonPrimitive?.intOrNull ?: 0,
             level = obj["level"]?.jsonPrimitive?.intOrNull ?: 1,
             rank = obj["rank"]?.jsonPrimitive?.contentOrNull ?: "قارئ مبتدئ",

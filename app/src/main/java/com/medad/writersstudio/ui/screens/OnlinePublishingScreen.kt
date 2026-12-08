@@ -98,6 +98,7 @@ import com.medad.writersstudio.data.StudioDatabase
 import com.medad.writersstudio.ui.components.AdminModerationDialog
 import com.medad.writersstudio.ui.components.AuthorPublicProfileDialog
 import com.medad.writersstudio.ui.components.BookCoverArt
+import com.medad.writersstudio.ui.components.LevelsAndRanksDialog
 import com.medad.writersstudio.ui.components.OnlineProfilePanel
 import com.medad.writersstudio.ui.components.editorialChipColors
 import com.medad.writersstudio.ui.components.editorialTextFieldColors
@@ -130,7 +131,7 @@ fun OnlinePublishingScreen(
     onPostComment: (novelId: String, body: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onLikeNovel: (novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onReportNovel: (novelId: String, reason: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
-    onAdminLogin: (passcode: String, onComplete: (Result<String>) -> Unit) -> Unit,
+    onAdminLogin: (passcode: String, email: String, penName: String, onComplete: (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onLoadAdminDashboard: (adminToken: String, onComplete: (Result<AdminDashboardData>) -> Unit) -> Unit,
     onAdminDeleteNovel: (adminToken: String, novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onAdminDismissAlert: (adminToken: String, alertId: String, onComplete: (Result<Unit>) -> Unit) -> Unit
@@ -138,12 +139,14 @@ fun OnlinePublishingScreen(
     val colors = MiraxTheme.colors
     val settings = db.settings
     val isSignedIn = settings.onlineAccessToken.isNotBlank() && settings.onlineUserId.isNotBlank()
+    val isAdmin = isSignedIn && settings.onlineRole == "admin"
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var readingNovel by remember { mutableStateOf<OnlineNovel?>(null) }
     var publishingNovel by remember { mutableStateOf<Novel?>(null) }
     var viewingAuthor by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var activeAdminToken by remember { mutableStateOf<String?>(null) }
+    var showAdminModal by remember { mutableStateOf(false) }
+    var showLevelsModal by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         onRefresh()
@@ -157,7 +160,7 @@ fun OnlinePublishingScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Editorial Top Bar (Clean — no technical server test UI exposed!)
+            // Editorial Top Bar (Clean — persistent Admin Shield when logged in as Admin)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,7 +181,9 @@ fun OnlinePublishingScreen(
                             modifier = Modifier.size(MiraxIconSize.Md)
                         )
                     }
-                    Column {
+                    Column(
+                        modifier = Modifier.clickable(enabled = isSignedIn) { showLevelsModal = true }
+                    ) {
                         Text(
                             text = "مكتبة ميراكس الأونلاين",
                             style = MaterialTheme.typography.titleLarge,
@@ -188,7 +193,8 @@ fun OnlinePublishingScreen(
                             text = if (isSignedIn) {
                                 val lv = onlineProfile?.level ?: 1
                                 val rk = onlineProfile?.rank ?: "قارئ مبتدئ"
-                                "${settings.onlinePenName.ifBlank { "كاتب" }} · المستوى $lv ($rk)"
+                                val rolePrefix = if (isAdmin) "مشرف · " else ""
+                                "$rolePrefix${settings.onlinePenName.ifBlank { "كاتب" }} · المستوى $lv ($rk)"
                             } else {
                                 "اقرأ وانشر رواياتك واجمع النقاط"
                             },
@@ -200,13 +206,25 @@ fun OnlinePublishingScreen(
                     }
                 }
 
-                IconButton(onClick = onRefresh, enabled = !isLoading) {
-                    Icon(
-                        Icons.Outlined.Refresh,
-                        contentDescription = "تحديث المكتبة",
-                        tint = colors.inkPrimary,
-                        modifier = Modifier.size(MiraxIconSize.Md)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isAdmin) {
+                        IconButton(onClick = { showAdminModal = true }) {
+                            Icon(
+                                Icons.Outlined.Shield,
+                                contentDescription = "لوحة إدارة ميراكس",
+                                tint = colors.ribbon,
+                                modifier = Modifier.size(MiraxIconSize.Md)
+                            )
+                        }
+                    }
+                    IconButton(onClick = onRefresh, enabled = !isLoading) {
+                        Icon(
+                            Icons.Outlined.Refresh,
+                            contentDescription = "تحديث المكتبة",
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(MiraxIconSize.Md)
+                        )
+                    }
                 }
             }
 
@@ -253,6 +271,10 @@ fun OnlinePublishingScreen(
                     onlineNovels = onlineNovels,
                     isLoading = isLoading,
                     errorMessage = errorMessage,
+                    isAdmin = isAdmin,
+                    onAdminDeleteNovel = { novelId ->
+                        onAdminDeleteNovel(settings.onlineAccessToken, novelId) {}
+                    },
                     onGoToPublish = { selectedTab = 1 },
                     onRefresh = onRefresh,
                     onOpenNovel = { readingNovel = it },
@@ -272,6 +294,9 @@ fun OnlinePublishingScreen(
                         OnlineProfilePanel(
                             profile = onlineProfile,
                             fallbackPenName = settings.onlinePenName.ifBlank { "كاتب ميراكس" },
+                            isAdmin = isAdmin,
+                            onOpenAdminPanel = { showAdminModal = true },
+                            onOpenLevelsSystem = { showLevelsModal = true },
                             onImportAvatar = onImportAvatar,
                             onUpdateProfile = onUpdateProfile,
                             onSignOut = onSignOut,
@@ -283,9 +308,8 @@ fun OnlinePublishingScreen(
                             defaultPenName = settings.onlinePenName,
                             onSignUp = onSignUp,
                             onSignIn = onSignIn,
-                            onAdminLogin = { passcode, onDone ->
-                                onAdminLogin(passcode) { res ->
-                                    res.onSuccess { token -> activeAdminToken = token }
+                            onAdminLogin = { passcode, email, penName, onDone ->
+                                onAdminLogin(passcode, email, penName) { res ->
                                     onDone(res)
                                 }
                             }
@@ -300,6 +324,12 @@ fun OnlinePublishingScreen(
         OnlineNovelReaderDialog(
             novel = novel,
             isSignedIn = isSignedIn,
+            isAdmin = isAdmin,
+            onAdminDelete = {
+                onAdminDeleteNovel(settings.onlineAccessToken, novel.id) { res ->
+                    if (res.isSuccess) readingNovel = null
+                }
+            },
             onLoadDetails = onLoadDetails,
             onPostComment = onPostComment,
             onLike = onLikeNovel,
@@ -328,13 +358,22 @@ fun OnlinePublishingScreen(
         )
     }
 
-    activeAdminToken?.let { token ->
+    if (showLevelsModal) {
+        LevelsAndRanksDialog(
+            points = onlineProfile?.points ?: 0,
+            level = onlineProfile?.level ?: 1,
+            rank = onlineProfile?.rank ?: "قارئ مبتدئ",
+            onDismiss = { showLevelsModal = false }
+        )
+    }
+
+    if (showAdminModal && isAdmin) {
         AdminModerationDialog(
-            adminToken = token,
+            adminToken = settings.onlineAccessToken,
             onLoadDashboard = onLoadAdminDashboard,
             onDeleteNovel = onAdminDeleteNovel,
             onDismissAlert = onAdminDismissAlert,
-            onDismiss = { activeAdminToken = null }
+            onDismiss = { showAdminModal = false }
         )
     }
 }
@@ -345,7 +384,7 @@ private fun AuthAndHiddenAdminTab(
     defaultPenName: String,
     onSignUp: (String, String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignIn: (String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
-    onAdminLogin: (String, (Result<String>) -> Unit) -> Unit
+    onAdminLogin: (String, String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit
 ) {
     val colors = MiraxTheme.colors
     var isSignUpMode by remember { mutableStateOf(true) }
@@ -450,7 +489,7 @@ private fun AuthAndHiddenAdminTab(
                                 onClick = {
                                     adminBusy = true
                                     adminErrMsg = null
-                                    onAdminLogin(adminPasscode) { res ->
+                                    onAdminLogin(adminPasscode, email, penName) { res ->
                                         adminBusy = false
                                         res.onFailure { err ->
                                             adminErrMsg = err.message ?: "كلمة السر غير صحيحة."
@@ -551,6 +590,8 @@ private fun DiscoverOnlineTab(
     onlineNovels: List<OnlineNovel>,
     isLoading: Boolean,
     errorMessage: String?,
+    isAdmin: Boolean,
+    onAdminDeleteNovel: (String) -> Unit,
     onGoToPublish: () -> Unit,
     onRefresh: () -> Unit,
     onOpenNovel: (OnlineNovel) -> Unit,
@@ -674,6 +715,8 @@ private fun DiscoverOnlineTab(
             items(filtered, key = { it.id }) { novel ->
                 OnlineNovelListCard(
                     novel = novel,
+                    isAdmin = isAdmin,
+                    onAdminDelete = { onAdminDeleteNovel(novel.id) },
                     onClick = { onOpenNovel(novel) },
                     onOpenAuthor = {
                         if (novel.authorId.isNotBlank()) onOpenAuthor(novel.authorId, novel.authorName)
@@ -687,6 +730,8 @@ private fun DiscoverOnlineTab(
 @Composable
 private fun OnlineNovelListCard(
     novel: OnlineNovel,
+    isAdmin: Boolean,
+    onAdminDelete: () -> Unit,
     onClick: () -> Unit,
     onOpenAuthor: () -> Unit
 ) {
@@ -695,7 +740,7 @@ private fun OnlineNovelListCard(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
         color = colors.surface,
-        border = BorderStroke(1.dp, colors.hairline),
+        border = BorderStroke(1.dp, if (isAdmin && novel.flaggedPlagiarism) colors.danger else colors.hairline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -733,11 +778,22 @@ private fun OnlineNovelListCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "${novel.genre}  ·  ${novel.status}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.ribbon
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${novel.genre}  ·  ${novel.status}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ribbon
+                    )
+                    if (isAdmin) {
+                        IconButton(onClick = onAdminDelete, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "حذف القصة (مشرف)", tint = colors.danger, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
                 Text(
                     text = novel.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -1106,6 +1162,8 @@ private fun PublishNovelDialog(
 private fun OnlineNovelReaderDialog(
     novel: OnlineNovel,
     isSignedIn: Boolean,
+    isAdmin: Boolean,
+    onAdminDelete: () -> Unit,
     onLoadDetails: (novelId: String, onResult: (Result<OnlineNovelDetails>) -> Unit) -> Unit,
     onPostComment: (novelId: String, body: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onLike: (novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
@@ -1170,8 +1228,14 @@ private fun OnlineNovelReaderDialog(
                         IconButton(onClick = { fontSizeSp = (fontSizeSp + 2f).coerceAtMost(28f) }) {
                             Icon(Icons.Outlined.TextIncrease, contentDescription = "تكبير الخط", tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm))
                         }
-                        IconButton(onClick = { showReportDialog = true }) {
-                            Icon(Icons.Outlined.Flag, contentDescription = "إبلاغ عن سرقة أدبية", tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Sm))
+                        if (isAdmin) {
+                            IconButton(onClick = onAdminDelete) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "حذف القصة (مشرف)", tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
+                            }
+                        } else {
+                            IconButton(onClick = { showReportDialog = true }) {
+                                Icon(Icons.Outlined.Flag, contentDescription = "إبلاغ عن سرقة أدبية", tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Sm))
+                            }
                         }
                     }
                 }

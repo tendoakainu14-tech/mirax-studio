@@ -700,7 +700,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         onlineAccessToken = auth.accessToken,
                         onlineUserId = auth.userId,
                         onlineUserEmail = auth.email,
-                        onlinePenName = auth.penName
+                        onlinePenName = auth.penName,
+                        onlineRole = "user"
                     )
                 }
                 refreshMyOnlineProfile()
@@ -718,7 +719,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         onlineAccessToken = auth.accessToken,
                         onlineUserId = auth.userId,
                         onlineUserEmail = auth.email,
-                        onlinePenName = auth.penName
+                        onlinePenName = auth.penName,
+                        onlineRole = "user"
                     )
                 }
                 refreshMyOnlineProfile()
@@ -734,7 +736,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 onlineAccessToken = "",
                 onlineUserId = "",
                 onlineUserEmail = "",
-                onlinePenName = ""
+                onlinePenName = "",
+                onlineRole = "user"
             )
         }
     }
@@ -850,9 +853,28 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun adminLogin(passcode: String, onComplete: (Result<String>) -> Unit) {
+    fun adminLogin(
+        passcode: String,
+        email: String = "",
+        penName: String = "",
+        onComplete: (Result<OnlineAuthResult>) -> Unit
+    ) {
         viewModelScope.launch {
-            onComplete(onlineClient.adminLogin(passcode))
+            val res = onlineClient.adminLogin(passcode, email, penName)
+            res.onSuccess { auth ->
+                updateSettings {
+                    it.copy(
+                        onlineAccessToken = auth.accessToken,
+                        onlineUserId = auth.userId,
+                        onlineUserEmail = auth.email,
+                        onlinePenName = auth.penName,
+                        onlineRole = "admin"
+                    )
+                }
+                refreshMyOnlineProfile()
+                refreshOnlineNovels()
+            }
+            onComplete(res)
         }
     }
 
