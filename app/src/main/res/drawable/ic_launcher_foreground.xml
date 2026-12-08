@@ -4,27 +4,23 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Open book base wings in muted metallic gold -->
+    <!-- Minimalist hardcover book silhouette in warm paper white -->
     <path
-        android:fillColor="#C59341"
-        android:pathData="M24,64 C33,59 44,61 52,68 L52,77 C44,71 33,69 24,73 Z" />
+        android:fillColor="#F2EFE9"
+        android:pathData="M31,24 L74,24 C77,24 79,26 79,29 L79,79 C79,82 77,84 74,84 L31,84 C29,84 28,83 28,81 L28,27 C28,25 29,24 31,24 Z" />
+    <!-- Spine groove -->
     <path
-        android:fillColor="#C59341"
-        android:pathData="M84,64 C75,59 64,61 56,68 L56,77 C64,71 75,69 84,73 Z" />
-    <!-- Luxury fountain pen nib rising from the book -->
+        android:fillColor="#D4CFC4"
+        android:pathData="M35,24 L39,24 L39,84 L35,84 Z" />
+    <!-- Bookbinder's Carmine Bookmark Ribbon hanging cleanly from top edge -->
     <path
-        android:fillColor="#F0C87A"
-        android:pathData="M54,23 L68,50 L60,67 L48,67 L40,50 Z" />
+        android:fillColor="#C94A38"
+        android:pathData="M56,24 L67,24 L67,62 L61.5,56 L56,62 Z" />
+    <!-- Subtle editorial ruled lines on book cover -->
     <path
-        android:fillColor="#0B0D12"
-        android:strokeColor="#0B0D12"
-        android:strokeWidth="2.4"
-        android:pathData="M54,23 L54,48" />
+        android:fillColor="#111110"
+        android:pathData="M45,69 L72,69 L72,72 L45,72 Z" />
     <path
-        android:fillColor="#0B0D12"
-        android:pathData="M54,46 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" />
-    <!-- Subtle editorial sparkle star above nib -->
-    <path
-        android:fillColor="#F7DC9F"
-        android:pathData="M54,15 L55.5,18.5 L59,20 L55.5,21.5 L54,25 L52.5,21.5 L49,20 L52.5,18.5 Z" />
+        android:fillColor="#7D786F"
+        android:pathData="M45,75 L64,75 L64,77.5 L45,77.5 Z" />
 </vector>

@@ -1,10 +1,10 @@
-# ميراكس استوديو — Mirax Studio (`v2.0.0-alpha.2`)
+# ميراكس استوديو — Mirax Studio (`v3.0.0-alpha.1`)
 
-![Status](https://img.shields.io/badge/Release-Alpha%20v2.0.0--alpha.2-E5B869?style=for-the-badge)
-![Platform](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-4ADE80?style=for-the-badge)
+![Status](https://img.shields.io/badge/Release-Alpha%20v3.0.0--alpha.1-C94A38?style=for-the-badge)
+![Platform](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-5EA87A?style=for-the-badge)
 ![Stack](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge)
 
-**ميراكس استوديو (Mirax Studio)** هو تطبيق أندرويد أصلي بتصميم داكن سينمائي (**Dark Editorial Studio**) مخصّص لكتابة الروايات الاحترافية باللغة العربية.
+**ميراكس استوديو (Mirax Studio)** هو تطبيق أندرويد أصلي بتصميم **دار النشر الأدبية العربية (Arabic Literary Press)** بوضعين متكاملين (**حبر فحمي داكن** و**ورق طباعة فاتح**) مخصّص لكتابة الروايات الاحترافية.
 
 ## التحميل (نسخة Alpha)
 حمّل أحدث ملف APK مباشرة من قسم **[Releases](../../releases)** ثم افتحه على هاتفك الأندرويد للتثبيت (يدعم Android 7.0 فأحدث).

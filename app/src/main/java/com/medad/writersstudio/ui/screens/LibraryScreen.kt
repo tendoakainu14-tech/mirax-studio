@@ -1,9 +1,7 @@
 package com.medad.writersstudio.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,30 +21,31 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -60,16 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.medad.writersstudio.data.NOVEL_STATUSES
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.StudioDatabase
@@ -78,24 +69,16 @@ import com.medad.writersstudio.data.todayDateKey
 import com.medad.writersstudio.ui.components.BookCoverArt
 import com.medad.writersstudio.ui.components.DailyGoalDialog
 import com.medad.writersstudio.ui.components.NovelEditorDialog
+import com.medad.writersstudio.ui.components.editorialChipColors
 import com.medad.writersstudio.ui.components.editorialTextFieldColors
-import com.medad.writersstudio.ui.theme.CrimsonAlert
-import com.medad.writersstudio.ui.theme.EditorialBorder
-import com.medad.writersstudio.ui.theme.EmeraldOk
-import com.medad.writersstudio.ui.theme.GoldAccent
-import com.medad.writersstudio.ui.theme.GoldContainer
-import com.medad.writersstudio.ui.theme.GoldDeep
-import com.medad.writersstudio.ui.theme.GoldLight
-import com.medad.writersstudio.ui.theme.InkMuted
-import com.medad.writersstudio.ui.theme.InkWhite
-import com.medad.writersstudio.ui.theme.ObsidianBg
-import com.medad.writersstudio.ui.theme.StudioSurface
-import com.medad.writersstudio.ui.theme.StudioSurfaceHigh
+import com.medad.writersstudio.ui.theme.MiraxIconSize
+import com.medad.writersstudio.ui.theme.MiraxTheme
 
 @Composable
 fun LibraryScreen(
     db: StudioDatabase,
     onOpenNovel: (String) -> Unit,
+    onResumeChapter: (novelId: String, chapterId: String) -> Unit,
     onImportCover: suspend (android.net.Uri) -> String?,
     onSaveNovel: (
         existingId: String?,
@@ -111,8 +94,10 @@ fun LibraryScreen(
     ) -> Unit,
     onDeleteNovel: (String) -> Unit,
     onUpdateDailyGoal: (Int) -> Unit,
+    onToggleTheme: () -> Unit,
     onExportBackup: () -> Unit
 ) {
+    val colors = MiraxTheme.colors
     val novels = db.novels
     val dailyGoal = db.settings.dailyWordGoal.coerceAtLeast(100)
     val todayWords = db.dailyWordLog[todayDateKey()] ?: 0
@@ -126,6 +111,11 @@ fun LibraryScreen(
     var editingNovel by remember { mutableStateOf<Novel?>(null) }
     var deletingNovel by remember { mutableStateOf<Novel?>(null) }
 
+    val latestNovel = remember(novels) { novels.maxByOrNull { it.updatedAt } }
+    val latestChapter = remember(latestNovel) {
+        latestNovel?.chapters?.maxByOrNull { it.updatedAt }
+    }
+
     val filteredNovels = remember(novels, searchQuery, selectedStatus) {
         novels.filter { novel ->
             val matchesStatus = selectedStatus == "الكل" || novel.status == selectedStatus
@@ -138,234 +128,280 @@ fun LibraryScreen(
     }
 
     val totalWords = remember(novels) { novels.sumOf { it.totalWordCount } }
-    val totalChapters = remember(novels) { novels.sumOf { it.chapters.size } }
 
     Scaffold(
-        containerColor = ObsidianBg,
+        containerColor = colors.canvas,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showCreateDialog = true },
-                containerColor = GoldAccent,
-                contentColor = ObsidianBg,
-                shape = RoundedCornerShape(16.dp),
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("رواية جديدة", fontWeight = FontWeight.Bold) }
-            )
+            if (novels.isNotEmpty()) {
+                FloatingActionButton(
+                    onClick = { showCreateDialog = true },
+                    containerColor = colors.ribbon,
+                    contentColor = colors.onRibbon,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.Add,
+                        contentDescription = "إنشاء رواية جديدة",
+                        modifier = Modifier.size(MiraxIconSize.Lg)
+                    )
+                }
+            }
         }
     ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xFF141825), ObsidianBg, ObsidianBg)
-                    )
-                )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = padding.calculateTopPadding() + 12.dp,
+                bottom = padding.calculateBottomPadding() + 88.dp
+            ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.fillMaxSize()
         ) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = padding.calculateTopPadding() + 14.dp,
-                    bottom = padding.calculateBottomPadding() + 92.dp
-                ),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Luxury Mirax Studio Editorial Header
-                item(span = { GridItemSpan(2) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // 1. Clean Editorial Masthead (Zero decorative boxes)
+            item(span = { GridItemSpan(2) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Bookbinder's Carmine Ribbon signature bar
+                                Box(
+                                    modifier = Modifier
+                                        .width(4.dp)
+                                        .height(26.dp)
+                                        .background(colors.ribbon, RoundedCornerShape(2.dp))
+                                )
+                                Text(
+                                    text = "ميراكس استوديو",
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = colors.inkPrimary
+                                )
+                            }
+                            Text(
+                                text = "مكتب تأليف الروايات",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onToggleTheme) {
+                                Icon(
+                                    imageVector = if (colors.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                    contentDescription = if (colors.isDark) "التبديل إلى الوضع الفاتح" else "التبديل إلى الوضع الداكن",
+                                    tint = colors.inkPrimary,
+                                    modifier = Modifier.size(MiraxIconSize.Md)
+                                )
+                            }
+                            IconButton(onClick = { showDailyGoalDialog = true }) {
+                                Icon(
+                                    Icons.Outlined.Flag,
+                                    contentDescription = "الهدف اليومي",
+                                    tint = colors.inkPrimary,
+                                    modifier = Modifier.size(MiraxIconSize.Md)
+                                )
+                            }
+                            IconButton(onClick = onExportBackup) {
+                                Icon(
+                                    Icons.Outlined.CloudUpload,
+                                    contentDescription = "حفظ نسخة احتياطية",
+                                    tint = colors.inkPrimary,
+                                    modifier = Modifier.size(MiraxIconSize.Md)
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = colors.hairline)
+
+                    // 2. Compact Daily Writing Pace Strip (Replaces bloated dashboard card)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showDailyGoalDialog = true }
+                            .padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
-                                    text = "ميراكس استوديو",
-                                    color = GoldLight,
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 27.sp
-                                )
-                                Text(
-                                    text = "استوديو كتابة الروايات المحترف",
-                                    color = InkMuted,
-                                    fontSize = 13.sp
+                                    text = "اليوم: %,d / %,d كلمة".format(todayWords, dailyGoal),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.inkPrimary
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IconButton(
-                                    onClick = onExportBackup,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(StudioSurface)
-                                        .border(1.dp, EditorialBorder, CircleShape)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Backup,
-                                        contentDescription = "نسخ احتياطي",
-                                        tint = InkWhite,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { showDailyGoalDialog = true },
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(GoldContainer)
-                                        .border(1.dp, GoldAccent.copy(alpha = 0.45f), CircleShape)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Tune,
-                                        contentDescription = "تعديل الهدف اليومي",
-                                        tint = GoldAccent,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
 
-                        // Daily Goal Ring + Studio Productivity Dashboard Card
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = StudioSurface,
-                            border = BorderStroke(1.dp, EditorialBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showDailyGoalDialog = true }
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(GoldContainer.copy(alpha = 0.36f), StudioSurface)
-                                        )
-                                    )
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    // Daily Progress Circular Ring
-                                    Box(
-                                        modifier = Modifier.size(66.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Canvas(modifier = Modifier.size(66.dp)) {
-                                            drawArc(
-                                                color = EditorialBorder,
-                                                startAngle = -90f,
-                                                sweepAngle = 360f,
-                                                useCenter = false,
-                                                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                                            )
-                                            drawArc(
-                                                brush = Brush.sweepGradient(listOf(GoldDeep, GoldLight, GoldAccent)),
-                                                startAngle = -90f,
-                                                sweepAngle = 360f * dailyProgress,
-                                                useCenter = false,
-                                                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                                            )
-                                        }
-                                        Text(
-                                            text = "${(dailyProgress * 100).toInt()}%",
-                                            color = if (dailyProgress >= 1f) EmeraldOk else GoldLight,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
-                                    }
-
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text("الهدف اليومي", color = InkWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                            Surface(
-                                                shape = RoundedCornerShape(99.dp),
-                                                color = ObsidianBg,
-                                                border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.4f))
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                ) {
-                                                    Icon(
-                                                        Icons.Rounded.LocalFireDepartment,
-                                                        null,
-                                                        tint = GoldAccent,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                    Text(
-                                                        "$streakDays أيام",
-                                                        color = GoldLight,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Text(
-                                            text = "%,d / %,d كلمة اليوم".format(todayWords, dailyGoal),
-                                            color = GoldAccent,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp
-                                        )
-                                        Text(
-                                            text = "اضغط لتخصيص هدف الكتابة اليومي",
-                                            color = InkMuted,
-                                            fontSize = 11.sp
-                                        )
-                                    }
+                                    Icon(
+                                        Icons.Outlined.Whatshot,
+                                        contentDescription = null,
+                                        tint = if (streakDays > 0) colors.ribbon else colors.inkSecondary,
+                                        modifier = Modifier.size(MiraxIconSize.Sm)
+                                    )
+                                    Text(
+                                        text = "$streakDays أيام",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.inkSecondary
+                                    )
                                 }
-
-                                // Summary Row
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(ObsidianBg.copy(alpha = 0.65f))
-                                        .padding(vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceAround
-                                ) {
-                                    StudioStatPill(value = novels.size.toString(), label = "الروايات")
-                                    StudioStatPill(value = totalChapters.toString(), label = "الفصول")
-                                    StudioStatPill(value = "%,d".format(totalWords), label = "إجمالي الكلمات")
-                                }
+                                Text(
+                                    text = "الإجمالي %,d".format(totalWords),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.inkSecondary
+                                )
                             }
                         }
 
-                        // Search Bar
+                        LinearProgressIndicator(
+                            progress = { dailyProgress },
+                            color = if (dailyProgress >= 1f) colors.sage else colors.ribbon,
+                            trackColor = colors.hairline,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
+                    }
+
+                    // 3. Workflow-First "Continue Writing" Resume Desk (only when a manuscript exists)
+                    if (latestNovel != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.hairline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BookCoverArt(
+                                    title = latestNovel.title,
+                                    subtitle = latestNovel.subtitle,
+                                    author = latestNovel.author,
+                                    genre = latestNovel.genre,
+                                    coverImagePath = latestNovel.coverImagePath,
+                                    coverPresetId = latestNovel.coverPresetId,
+                                    compact = true,
+                                    modifier = Modifier
+                                        .width(64.dp)
+                                        .clickable { onOpenNovel(latestNovel.id) }
+                                )
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "آخر مخطوطة قيد العمل",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.ribbon
+                                    )
+                                    Text(
+                                        text = latestNovel.title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = colors.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (latestChapter != null) {
+                                        Text(
+                                            text = latestChapter.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.inkSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Button(
+                                        onClick = {
+                                            if (latestChapter != null) {
+                                                onResumeChapter(latestNovel.id, latestChapter.id)
+                                            } else {
+                                                onOpenNovel(latestNovel.id)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.ribbon,
+                                            contentColor = colors.onRibbon
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                                    ) {
+                                        Text("أكمل الكتابة", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Search & Filters (only clutter-free when novels exist)
+                    if (novels.isNotEmpty()) {
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("ابحث في رواياتك أو التصنيفات...", color = InkMuted, fontSize = 14.sp) },
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = InkMuted) },
+                            placeholder = {
+                                Text(
+                                    "ابحث بعنوان الرواية أو التصنيف...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.inkSecondary
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Search,
+                                    contentDescription = null,
+                                    tint = colors.inkSecondary,
+                                    modifier = Modifier.size(MiraxIconSize.Md)
+                                )
+                            },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "مسح", tint = InkMuted)
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = "مسح البحث",
+                                            tint = colors.inkSecondary,
+                                            modifier = Modifier.size(MiraxIconSize.Sm)
+                                        )
                                     }
                                 }
                             },
                             singleLine = true,
                             colors = editorialTextFieldColors(),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        // Status Filters
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -374,91 +410,88 @@ fun LibraryScreen(
                                 FilterChip(
                                     selected = selectedStatus == status,
                                     onClick = { selectedStatus = status },
-                                    label = { Text(status, fontSize = 12.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = GoldContainer,
-                                        selectedLabelColor = GoldAccent,
-                                        containerColor = StudioSurface,
-                                        labelColor = InkMuted
-                                    )
+                                    label = { Text(status, style = MaterialTheme.typography.labelMedium) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = editorialChipColors()
                                 )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "المكتبة",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = "${filteredNovels.size} روايات",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (filteredNovels.isEmpty()) {
+                item(span = { GridItemSpan(2) }) {
+                    // Unboxed Literary Desk Empty State — invitation to act
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 36.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(3.dp)
+                                .background(colors.ribbon)
+                        )
+                        Text(
+                            text = if (novels.isEmpty()) "ابدأ مخطوطتك الأولى" else "لا توجد نتائج مطابقة",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.inkPrimary
+                        )
+                        Text(
+                            text = if (novels.isEmpty()) {
+                                "اختر عنوان الرواية، صمّم غلافها، ونظّم فصولك وشخصياتك وعالمك القصصي في مكان واحد هادئ."
+                            } else {
+                                "جرّب تعديل كلمة البحث أو اختيار تصنيف حالة آخر."
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.inkSecondary
+                        )
+                        if (novels.isEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = { showCreateDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.ribbon,
+                                    contentColor = colors.onRibbon
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(50.dp)
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(MiraxIconSize.Md))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("إنشاء أول رواية", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
                 }
-
-                if (filteredNovels.isEmpty()) {
-                    item(span = { GridItemSpan(2) }) {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = StudioSurface,
-                            border = BorderStroke(1.dp, EditorialBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(62.dp)
-                                        .clip(CircleShape)
-                                        .background(GoldContainer)
-                                        .border(1.dp, GoldAccent.copy(alpha = 0.45f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.AutoStories,
-                                        contentDescription = null,
-                                        tint = GoldAccent,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
-                                Text(
-                                    text = if (novels.isEmpty()) "مكتبتك بانتظار روايتك الأولى" else "لا توجد روايات مطابقة للبحث",
-                                    color = InkWhite,
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = "صمّم غلافاً احترافياً، ابنِ شخصياتك وعالمك، وابدأ رحلة التأليف في بيئة كتابة هادئة.",
-                                    color = InkMuted,
-                                    fontSize = 13.sp,
-                                    textAlign = TextAlign.Center,
-                                    lineHeight = 20.sp
-                                )
-                                if (novels.isEmpty()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Button(
-                                        onClick = { showCreateDialog = true },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = GoldAccent,
-                                            contentColor = ObsidianBg
-                                        ),
-                                        shape = RoundedCornerShape(14.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("ابدأ روايتك الأولى", fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    items(filteredNovels, key = { it.id }) { novel ->
-                        NovelBookshelfCard(
-                            novel = novel,
-                            onClick = { onOpenNovel(novel.id) },
-                            onEdit = { editingNovel = novel },
-                            onDelete = { deletingNovel = novel }
-                        )
-                    }
+            } else {
+                items(filteredNovels, key = { it.id }) { novel ->
+                    EditorialBookGridItem(
+                        novel = novel,
+                        onClick = { onOpenNovel(novel.id) },
+                        onEdit = { editingNovel = novel },
+                        onDelete = { deletingNovel = novel }
+                    )
                 }
             }
         }
@@ -502,139 +535,120 @@ fun LibraryScreen(
     deletingNovel?.let { novel ->
         AlertDialog(
             onDismissRequest = { deletingNovel = null },
-            containerColor = StudioSurface,
-            title = { Text("حذف الرواية؟", color = InkWhite, fontWeight = FontWeight.Bold) },
+            containerColor = colors.surfaceElevated,
+            title = { Text("حذف الرواية؟", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary) },
             text = {
                 Text(
-                    "سيتم حذف «${novel.title}» وجميع فصولها وشخصياتها نهائياً.",
-                    color = InkMuted
+                    "سيتم حذف «${novel.title}» وجميع فصولها وشخصياتها بشكل نهائي.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     onDeleteNovel(novel.id)
                     deletingNovel = null
-                }) { Text("حذف", color = CrimsonAlert, fontWeight = FontWeight.Bold) }
+                }) { Text("حذف نهائي", color = colors.danger) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingNovel = null }) { Text("إلغاء", color = InkMuted) }
+                TextButton(onClick = { deletingNovel = null }) { Text("إلغاء", color = colors.inkSecondary) }
             }
         )
     }
 }
 
 @Composable
-private fun StudioStatPill(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, color = GoldAccent, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        Text(text = label, color = InkMuted, fontSize = 11.sp)
-    }
-}
-
-@Composable
-private fun NovelBookshelfCard(
+private fun EditorialBookGridItem(
     novel: Novel,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colors = MiraxTheme.colors
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = StudioSurface,
-        border = BorderStroke(1.dp, EditorialBorder),
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                BookCoverArt(
-                    title = novel.title,
-                    subtitle = novel.subtitle,
-                    author = novel.author,
-                    genre = novel.genre,
-                    coverImagePath = novel.coverImagePath,
-                    coverPresetId = novel.coverPresetId,
-                    modifier = Modifier.fillMaxWidth()
+        // Unobstructed, clean hardcover book art (no floating badges covering cover typography!)
+        BookCoverArt(
+            title = novel.title,
+            subtitle = novel.subtitle,
+            author = novel.author,
+            genre = novel.genre,
+            coverImagePath = novel.coverImagePath,
+            coverPresetId = novel.coverPresetId,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = novel.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
+                Text(
+                    text = "${novel.chapters.size} فصول  |  %,d كلمة".format(novel.totalWordCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        Icons.Outlined.MoreVert,
+                        contentDescription = "خيارات الرواية",
+                        tint = colors.inkSecondary,
+                        modifier = Modifier.size(MiraxIconSize.Sm)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = colors.surfaceElevated
                 ) {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(ObsidianBg.copy(alpha = 0.74f))
-                    ) {
-                        Icon(
-                            Icons.Rounded.MoreVert,
-                            contentDescription = "خيارات",
-                            tint = InkWhite,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        containerColor = StudioSurfaceHigh
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("تعديل الغلاف والبيانات", color = InkWhite) },
-                            leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = GoldAccent) },
-                            onClick = {
-                                menuExpanded = false
-                                onEdit()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("حذف الرواية", color = CrimsonAlert) },
-                            leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = CrimsonAlert) },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("تحرير الغلاف والبيانات", color = colors.inkPrimary) },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, null, tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm)) },
+                        onClick = {
+                            menuExpanded = false
+                            onEdit()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("حذف الرواية", color = colors.danger) },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm)) },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    )
                 }
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = novel.title,
-                color = InkWhite,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(3.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(text = "${novel.chapters.size} فصول", color = InkMuted, fontSize = 11.sp)
-                Text(text = "%,d كلمة".format(novel.totalWordCount), color = GoldAccent, fontSize = 11.sp)
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            LinearProgressIndicator(
-                progress = { novel.progressFraction },
-                color = GoldAccent,
-                trackColor = ObsidianBg,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(99.dp))
-            )
         }
+
+        LinearProgressIndicator(
+            progress = { novel.progressFraction },
+            color = colors.ribbon,
+            trackColor = colors.hairline,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+        )
     }
 }

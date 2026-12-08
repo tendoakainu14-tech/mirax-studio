@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.medad.writersstudio.data.CoverPreset
-import com.medad.writersstudio.ui.theme.InkWhite
 import java.io.File
 
 @Composable
@@ -46,13 +45,16 @@ fun BookCoverArt(
     compact: Boolean = false
 ) {
     val preset = CoverPreset.fromId(coverPresetId)
+    // Authentic hardcover proportions & crisp bookbinding corners (RTL spine on right/start)
     val shape = RoundedCornerShape(
-        topStart = 12.dp,
-        bottomStart = 12.dp,
-        topEnd = 4.dp,
-        bottomEnd = 4.dp
+        topStart = 2.dp,
+        bottomStart = 2.dp,
+        topEnd = 8.dp,
+        bottomEnd = 8.dp
     )
     val coverFile = coverImagePath?.let { File(it) }?.takeIf { it.exists() }
+    val primaryInk = if (preset.isLightCover) Color(0xFF171614) else Color(0xFFF5F1EA)
+    val secondaryInk = if (preset.isLightCover) Color(0xFF5A564E) else Color(0xFFC9C4BA)
 
     Box(
         modifier = modifier
@@ -63,7 +65,7 @@ fun BookCoverArt(
                     colors = listOf(preset.topColor, preset.bottomColor)
                 )
             )
-            .border(1.dp, preset.accentColor.copy(alpha = 0.42f), shape)
+            .border(1.dp, preset.accentColor.copy(alpha = 0.28f), shape)
     ) {
         if (coverFile != null) {
             AsyncImage(
@@ -72,16 +74,15 @@ fun BookCoverArt(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            // Cinematic dark editorial vignette
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.10f),
+                                Color.Black.copy(alpha = 0.08f),
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.80f)
+                                Color.Black.copy(alpha = 0.78f)
                             )
                         )
                     )
@@ -89,35 +90,26 @@ fun BookCoverArt(
             if (!compact) {
                 Column(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
+                        .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(start = 14.dp, end = 10.dp, bottom = 12.dp),
+                    horizontalAlignment = Alignment.Start
                 ) {
                     Text(
                         text = title.ifBlank { "رواية بدون عنوان" },
-                        color = InkWhite,
+                        color = Color(0xFFF5F1EA),
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
+                        lineHeight = 19.sp,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            text = subtitle,
-                            color = preset.accentColor,
-                            fontSize = 10.sp,
-                            fontStyle = FontStyle.Italic,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                     if (author.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = author,
-                            color = InkWhite.copy(alpha = 0.82f),
+                            color = Color(0xFFD6D1C7),
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -126,111 +118,106 @@ fun BookCoverArt(
                 }
             }
         } else {
-            // Luxury Metallic-Foil Editorial Typography Cover
-            Box(
+            // Fine Arabic Letterpress Clothbound Edition Cover
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                preset.accentColor.copy(alpha = 0.14f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-                    .padding(if (compact) 6.dp else 11.dp)
-                    .border(
-                        width = 1.dp,
-                        color = preset.accentColor.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                    .padding(if (compact) 5.dp else 9.dp)
+                    .padding(
+                        start = if (compact) 10.dp else 18.dp,
+                        end = if (compact) 8.dp else 14.dp,
+                        top = if (compact) 10.dp else 16.dp,
+                        bottom = if (compact) 10.dp else 16.dp
+                    ),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.Start
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (!compact) {
+                if (!compact) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .width(22.dp)
+                                .height(2.5.dp)
+                                .background(preset.accentColor)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "✦  $genre  ✦",
-                            color = preset.accentColor,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            text = genre,
+                            color = secondaryInk,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    } else {
-                        Spacer(modifier = Modifier.height(2.dp))
                     }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .width(14.dp)
+                            .height(2.dp)
+                            .background(preset.accentColor)
+                    )
+                }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .width(if (compact) 16.dp else 30.dp)
-                                .height(1.5.dp)
-                                .background(preset.accentColor)
-                        )
-                        Spacer(modifier = Modifier.height(if (compact) 5.dp else 9.dp))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = title.ifBlank { "رواية جديدة" },
+                        color = primaryInk,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 12.sp else 17.sp,
+                        lineHeight = if (compact) 16.sp else 23.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Start
+                    )
+                    if (!compact && subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = title.ifBlank { "رواية جديدة" },
-                            color = InkWhite,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 11.sp else 16.sp,
-                            lineHeight = if (compact) 15.sp else 22.sp,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                        if (!compact && subtitle.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = subtitle,
-                                color = preset.accentColor.copy(alpha = 0.9f),
-                                fontSize = 10.sp,
-                                fontStyle = FontStyle.Italic,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(if (compact) 5.dp else 9.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(if (compact) 16.dp else 30.dp)
-                                .height(1.5.dp)
-                                .background(preset.accentColor.copy(alpha = 0.7f))
+                            text = subtitle,
+                            color = secondaryInk,
+                            fontSize = 11.sp,
+                            fontStyle = FontStyle.Italic,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
 
-                    if (!compact) {
+                if (!compact) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(preset.accentColor.copy(alpha = 0.35f))
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = author.ifBlank { "ميراكس استوديو" },
-                            color = InkWhite.copy(alpha = 0.76f),
+                            color = secondaryInk,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    } else {
-                        Spacer(modifier = Modifier.height(2.dp))
                     }
+                } else {
+                    Spacer(modifier = Modifier.height(2.dp))
                 }
             }
         }
 
-        // Embossed book spine shadow + sheen on RTL spine edge
+        // Authentic embossed cloth spine groove on start edge (RTL right edge)
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
-                .width(8.dp)
+                .width(if (compact) 6.dp else 10.dp)
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.42f),
-                            Color.White.copy(alpha = 0.16f),
-                            Color.Black.copy(alpha = 0.12f),
+                            Color.Black.copy(alpha = 0.32f),
+                            Color.White.copy(alpha = 0.10f),
+                            Color.Black.copy(alpha = 0.22f),
                             Color.Transparent
                         )
                     )

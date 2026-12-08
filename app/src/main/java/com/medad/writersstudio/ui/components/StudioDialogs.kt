@@ -24,19 +24,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,12 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
@@ -75,32 +77,30 @@ import com.medad.writersstudio.data.WORLD_CATEGORIES
 import com.medad.writersstudio.data.WorldEntry
 import com.medad.writersstudio.data.estimateBookPages
 import com.medad.writersstudio.data.estimateReadingMinutes
-import com.medad.writersstudio.ui.theme.CrimsonAlert
-import com.medad.writersstudio.ui.theme.EditorialBorder
-import com.medad.writersstudio.ui.theme.EmeraldOk
-import com.medad.writersstudio.ui.theme.GoldAccent
-import com.medad.writersstudio.ui.theme.GoldContainer
-import com.medad.writersstudio.ui.theme.GoldDeep
-import com.medad.writersstudio.ui.theme.InkMuted
-import com.medad.writersstudio.ui.theme.InkWhite
-import com.medad.writersstudio.ui.theme.ObsidianBg
-import com.medad.writersstudio.ui.theme.SkyInfo
-import com.medad.writersstudio.ui.theme.StudioSurface
-import com.medad.writersstudio.ui.theme.VioletAccent
+import com.medad.writersstudio.ui.theme.MiraxIconSize
+import com.medad.writersstudio.ui.theme.MiraxTheme
 import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
 fun editorialTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = GoldAccent,
-    unfocusedBorderColor = EditorialBorder,
-    focusedLabelColor = GoldAccent,
-    unfocusedLabelColor = InkMuted,
-    cursorColor = GoldAccent,
-    focusedTextColor = InkWhite,
-    unfocusedTextColor = InkWhite,
-    focusedContainerColor = ObsidianBg,
-    unfocusedContainerColor = ObsidianBg
+    focusedBorderColor = MiraxTheme.colors.ribbon,
+    unfocusedBorderColor = MiraxTheme.colors.hairline,
+    focusedLabelColor = MiraxTheme.colors.ribbon,
+    unfocusedLabelColor = MiraxTheme.colors.inkSecondary,
+    cursorColor = MiraxTheme.colors.ribbon,
+    focusedTextColor = MiraxTheme.colors.inkPrimary,
+    unfocusedTextColor = MiraxTheme.colors.inkPrimary,
+    focusedContainerColor = MiraxTheme.colors.canvas,
+    unfocusedContainerColor = MiraxTheme.colors.canvas
+)
+
+@Composable
+fun editorialChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MiraxTheme.colors.ribbonSoft,
+    selectedLabelColor = MiraxTheme.colors.ribbon,
+    containerColor = MiraxTheme.colors.canvas,
+    labelColor = MiraxTheme.colors.inkSecondary
 )
 
 @Composable
@@ -120,6 +120,7 @@ fun NovelEditorDialog(
         coverPresetId: String
     ) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     var title by remember { mutableStateOf(existingNovel?.title ?: "") }
     var subtitle by remember { mutableStateOf(existingNovel?.subtitle ?: "") }
     var author by remember { mutableStateOf(existingNovel?.author ?: "") }
@@ -137,9 +138,7 @@ fun NovelEditorDialog(
         if (uri != null) {
             scope.launch {
                 val savedPath = onImportCover(uri)
-                if (savedPath != null) {
-                    coverImagePath = savedPath
-                }
+                if (savedPath != null) coverImagePath = savedPath
             }
         }
     }
@@ -152,9 +151,9 @@ fun NovelEditorDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 20.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = StudioSurface,
-            border = BorderStroke(1.dp, EditorialBorder)
+            shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceElevated,
+            border = BorderStroke(1.dp, colors.hairline)
         ) {
             Column(
                 modifier = Modifier
@@ -167,28 +166,33 @@ fun NovelEditorDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (existingNovel == null) "إنشاء رواية جديدة" else "تعديل الرواية والغلاف",
-                        color = GoldAccent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
+                        text = if (existingNovel == null) "مخطوطة جديدة" else "تحرير بيانات الرواية والغلاف",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.inkPrimary
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "إغلاق", tint = InkMuted)
+                        Icon(
+                            Icons.Outlined.Close,
+                            contentDescription = "إغلاق",
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(MiraxIconSize.Md)
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = colors.hairline)
+                Spacer(modifier = Modifier.height(16.dp))
 
-                // Live 3D Hardcover Studio Preview + Photo Picker
+                // Cover Studio Preview & Clothbound Swatches
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(ObsidianBg)
-                        .border(1.dp, EditorialBorder, RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.hairline, RoundedCornerShape(10.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     BookCoverArt(
                         title = title,
@@ -202,30 +206,35 @@ fun NovelEditorDialog(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "استوديو الغلاف",
-                            color = InkWhite,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            text = "تغليف الرواية",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.inkPrimary
                         )
-                        Button(
+                        OutlinedButton(
                             onClick = {
                                 photoPickerLauncher.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = GoldContainer,
-                                contentColor = GoldAccent
-                            ),
-                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, colors.hairline),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Rounded.AddPhotoAlternate, null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("صورة من المعرض", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(
+                                Icons.Outlined.AddPhotoAlternate,
+                                contentDescription = null,
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(MiraxIconSize.Sm)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "صورة من المعرض",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.inkPrimary
+                            )
                         }
 
                         if (coverImagePath != null) {
@@ -233,13 +242,21 @@ fun NovelEditorDialog(
                                 onClick = { coverImagePath = null },
                                 modifier = Modifier.align(Alignment.Start)
                             ) {
-                                Icon(Icons.Rounded.DeleteOutline, null, tint = CrimsonAlert, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = colors.danger,
+                                    modifier = Modifier.size(MiraxIconSize.Sm)
+                                )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("العودة لقوالب الأغلفة", color = CrimsonAlert, fontSize = 12.sp)
+                                Text(
+                                    "استخدام غلاف مطبعي",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.danger
+                                )
                             }
                         }
 
-                        // 8 Luxury Editorial Presets
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.horizontalScroll(rememberScrollState())
@@ -248,12 +265,12 @@ fun NovelEditorDialog(
                                 val selected = coverImagePath == null && coverPresetId == preset.id
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(preset.topColor, preset.accentColor)))
+                                        .background(Brush.linearGradient(listOf(preset.topColor, preset.bottomColor)))
                                         .border(
                                             width = if (selected) 2.5.dp else 1.dp,
-                                            color = if (selected) GoldAccent else EditorialBorder,
+                                            color = if (selected) colors.ribbon else colors.hairline,
                                             shape = CircleShape
                                         )
                                         .clickable {
@@ -263,7 +280,12 @@ fun NovelEditorDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (selected) {
-                                        Icon(Icons.Rounded.Check, preset.labelAr, tint = InkWhite, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Outlined.Check,
+                                            contentDescription = preset.labelAr,
+                                            tint = if (preset.isLightCover) Color(0xFF171614) else Color(0xFFF5F1EA),
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                     }
                                 }
                             }
@@ -271,40 +293,40 @@ fun NovelEditorDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("عنوان الرواية *") },
+                    label = { Text("عنوان الرواية") },
                     singleLine = true,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = subtitle,
                     onValueChange = { subtitle = it },
-                    label = { Text("عنوان فرعي أو سلسلة (اختياري)") },
+                    label = { Text("عنوان فرعي أو اسم السلسلة (اختياري)") },
                     singleLine = true,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = author,
                         onValueChange = { author = it },
-                        label = { Text("اسم الكاتب") },
+                        label = { Text("اسم المؤلف") },
                         singleLine = true,
                         colors = editorialTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -314,13 +336,13 @@ fun NovelEditorDialog(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = editorialTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.width(120.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.width(124.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Text("التصنيف الأدبي", color = InkMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("التصنيف الأدبي", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -330,19 +352,15 @@ fun NovelEditorDialog(
                         FilterChip(
                             selected = genre == g,
                             onClick = { genre = g },
-                            label = { Text(g, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GoldContainer,
-                                selectedLabelColor = GoldAccent,
-                                containerColor = ObsidianBg,
-                                labelColor = InkMuted
-                            )
+                            label = { Text(g, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Text("حالة المشروع", color = InkMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("حالة المخطوطة", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -352,31 +370,27 @@ fun NovelEditorDialog(
                         FilterChip(
                             selected = status == s,
                             onClick = { status = s },
-                            label = { Text(s, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GoldContainer,
-                                selectedLabelColor = GoldAccent,
-                                containerColor = ObsidianBg,
-                                labelColor = InkMuted
-                            )
+                            label = { Text(s, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = synopsis,
                     onValueChange = { synopsis = it },
-                    label = { Text("نبذة عن الرواية (الملخص)") },
+                    label = { Text("نبذة عن الرواية") },
                     minLines = 3,
                     maxLines = 5,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -384,11 +398,11 @@ fun NovelEditorDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, EditorialBorder),
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        modifier = Modifier.weight(1f).height(48.dp)
                     ) {
-                        Text("إلغاء", color = InkMuted)
+                        Text("إلغاء", style = MaterialTheme.typography.labelLarge, color = colors.inkSecondary)
                     }
                     Button(
                         onClick = {
@@ -408,15 +422,15 @@ fun NovelEditorDialog(
                         },
                         enabled = title.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GoldAccent,
-                            contentColor = ObsidianBg
+                            containerColor = colors.ribbon,
+                            contentColor = colors.onRibbon
                         ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1.3f)
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1.3f).height(48.dp)
                     ) {
                         Text(
                             text = if (existingNovel == null) "إنشاء الرواية" else "حفظ التعديلات",
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
@@ -440,6 +454,7 @@ fun CharacterEditorDialog(
         avatarPath: String?
     ) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var role by remember { mutableStateOf(existing?.role ?: CHARACTER_ROLES.first()) }
     var appearance by remember { mutableStateOf(existing?.ageOrAppearance ?: "") }
@@ -462,9 +477,9 @@ fun CharacterEditorDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = StudioSurface,
-            border = BorderStroke(1.dp, EditorialBorder)
+            shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceElevated,
+            border = BorderStroke(1.dp, colors.hairline)
         ) {
             Column(
                 modifier = Modifier
@@ -472,14 +487,12 @@ fun CharacterEditorDialog(
                     .padding(20.dp)
             ) {
                 Text(
-                    text = if (existing == null) "بطاقة شخصية جديدة" else "تعديل بطاقة الشخصية",
-                    color = GoldAccent,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    text = if (existing == null) "شخصية جديدة" else "تحرير الشخصية",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Character Avatar Picker Row
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -488,10 +501,10 @@ fun CharacterEditorDialog(
                     val avatarFile = avatarPath?.let { File(it) }?.takeIf { it.exists() }
                     Box(
                         modifier = Modifier
-                            .size(58.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
-                            .background(GoldContainer)
-                            .border(1.5.dp, GoldAccent.copy(alpha = 0.6f), CircleShape)
+                            .background(colors.surface)
+                            .border(1.dp, colors.hairline, CircleShape)
                             .clickable {
                                 avatarPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -504,10 +517,15 @@ fun CharacterEditorDialog(
                                 model = avatarFile,
                                 contentDescription = name,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(58.dp)
+                                modifier = Modifier.size(56.dp)
                             )
                         } else {
-                            Icon(Icons.Rounded.Person, null, tint = GoldAccent, modifier = Modifier.size(28.dp))
+                            Icon(
+                                Icons.Outlined.PersonOutline,
+                                contentDescription = null,
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(MiraxIconSize.Lg)
+                            )
                         }
                     }
 
@@ -519,17 +537,17 @@ fun CharacterEditorDialog(
                                 )
                             }
                         ) {
-                            Icon(Icons.Rounded.AddPhotoAlternate, null, tint = GoldAccent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.AddPhotoAlternate, null, tint = colors.ribbon, modifier = Modifier.size(MiraxIconSize.Sm))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                if (avatarPath == null) "إضافة صورة للشخصية" else "تغيير الصورة",
-                                color = GoldAccent,
-                                fontSize = 13.sp
+                                if (avatarPath == null) "اختيار صورة للشخصية" else "تغيير الصورة",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.ribbon
                             )
                         }
                         if (avatarPath != null) {
                             TextButton(onClick = { avatarPath = null }) {
-                                Text("إزالة الصورة", color = CrimsonAlert, fontSize = 12.sp)
+                                Text("إزالة الصورة", style = MaterialTheme.typography.labelMedium, color = colors.danger)
                             }
                         }
                     }
@@ -540,15 +558,15 @@ fun CharacterEditorDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("اسم الشخصية *") },
+                    label = { Text("اسم الشخصية") },
                     singleLine = true,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("الدور في الرواية", color = InkMuted, fontSize = 12.sp)
+                Text("الدور الدرامي", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -558,13 +576,9 @@ fun CharacterEditorDialog(
                         FilterChip(
                             selected = role == r,
                             onClick = { role = r },
-                            label = { Text(r, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GoldContainer,
-                                selectedLabelColor = GoldAccent,
-                                containerColor = ObsidianBg,
-                                labelColor = InkMuted
-                            )
+                            label = { Text(r, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
                         )
                     }
                 }
@@ -575,7 +589,7 @@ fun CharacterEditorDialog(
                     onValueChange = { appearance = it },
                     label = { Text("العمر والمظهر الخارجي") },
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -585,7 +599,7 @@ fun CharacterEditorDialog(
                     onValueChange = { motivation = it },
                     label = { Text("الدافع والهدف الرئيسي") },
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -595,7 +609,7 @@ fun CharacterEditorDialog(
                     onValueChange = { relationships = it },
                     label = { Text("العلاقات مع الشخصيات الأخرى") },
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -603,10 +617,10 @@ fun CharacterEditorDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("صفات وملاحظات نفسية") },
+                    label = { Text("سمات وملاحظات نفسية") },
                     minLines = 3,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -614,10 +628,10 @@ fun CharacterEditorDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, EditorialBorder),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("إلغاء", color = InkMuted) }
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("إلغاء", color = colors.inkSecondary) }
                     Button(
                         onClick = {
                             if (name.isNotBlank()) {
@@ -625,10 +639,10 @@ fun CharacterEditorDialog(
                             }
                         },
                         enabled = name.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = ObsidianBg),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("حفظ", fontWeight = FontWeight.Bold) }
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("حفظ", fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -641,15 +655,16 @@ fun WorldEntryDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, category: String, description: String) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var category by remember { mutableStateOf(existing?.category ?: WORLD_CATEGORIES.first()) }
     var description by remember { mutableStateOf(existing?.description ?: "") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = StudioSurface,
-            border = BorderStroke(1.dp, EditorialBorder)
+            shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceElevated,
+            border = BorderStroke(1.dp, colors.hairline)
         ) {
             Column(
                 modifier = Modifier
@@ -657,25 +672,24 @@ fun WorldEntryDialog(
                     .padding(20.dp)
             ) {
                 Text(
-                    text = if (existing == null) "عنصر جديد في بناء العالم" else "تعديل عنصر العالم",
-                    color = GoldAccent,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    text = if (existing == null) "مدخل جديد لبناء العالم" else "تحرير مدخل العالم",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("العنوان (مدينة، نظام سحر، فصيل...) *") },
+                    label = { Text("العنوان (مدينة، نظام، فصيل...)") },
                     singleLine = true,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("التصنيف", color = InkMuted, fontSize = 12.sp)
+                Text("التصنيف", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -685,13 +699,9 @@ fun WorldEntryDialog(
                         FilterChip(
                             selected = category == cat,
                             onClick = { category = cat },
-                            label = { Text(cat, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GoldContainer,
-                                selectedLabelColor = GoldAccent,
-                                containerColor = ObsidianBg,
-                                labelColor = InkMuted
-                            )
+                            label = { Text(cat, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
                         )
                     }
                 }
@@ -703,7 +713,7 @@ fun WorldEntryDialog(
                     label = { Text("التفاصيل والقواعد") },
                     minLines = 4,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -711,17 +721,17 @@ fun WorldEntryDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, EditorialBorder),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("إلغاء", color = InkMuted) }
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("إلغاء", color = colors.inkSecondary) }
                     Button(
                         onClick = { if (title.isNotBlank()) onSave(title, category, description) },
                         enabled = title.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = ObsidianBg),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("حفظ", fontWeight = FontWeight.Bold) }
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("حفظ", fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -734,6 +744,7 @@ fun PlotNoteDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, stage: String, details: String, isResolved: Boolean) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var stage by remember { mutableStateOf(existing?.arcStage ?: PLOT_STAGES.first()) }
     var details by remember { mutableStateOf(existing?.details ?: "") }
@@ -741,9 +752,9 @@ fun PlotNoteDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = StudioSurface,
-            border = BorderStroke(1.dp, EditorialBorder)
+            shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceElevated,
+            border = BorderStroke(1.dp, colors.hairline)
         ) {
             Column(
                 modifier = Modifier
@@ -751,25 +762,24 @@ fun PlotNoteDialog(
                     .padding(20.dp)
             ) {
                 Text(
-                    text = if (existing == null) "ملاحظة حبكة جديدة" else "تعديل ملاحظة الحبكة",
-                    color = GoldAccent,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    text = if (existing == null) "نقطة حبكة جديدة" else "تحرير نقطة الحبكة",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("عنوان الحدث أو التحول *") },
+                    label = { Text("عنوان الحدث أو التحول") },
                     singleLine = true,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("المرحلة الدرامية", color = InkMuted, fontSize = 12.sp)
+                Text("المرحلة الدرامية", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -779,13 +789,9 @@ fun PlotNoteDialog(
                         FilterChip(
                             selected = stage == st,
                             onClick = { stage = st },
-                            label = { Text(st, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GoldContainer,
-                                selectedLabelColor = GoldAccent,
-                                containerColor = ObsidianBg,
-                                labelColor = InkMuted
-                            )
+                            label = { Text(st, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
                         )
                     }
                 }
@@ -794,10 +800,10 @@ fun PlotNoteDialog(
                 OutlinedTextField(
                     value = details,
                     onValueChange = { details = it },
-                    label = { Text("تفاصيل المشهد أو الفكرة") },
+                    label = { Text("تفاصيل المشهد") },
                     minLines = 4,
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -805,17 +811,17 @@ fun PlotNoteDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, EditorialBorder),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("إلغاء", color = InkMuted) }
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("إلغاء", color = colors.inkSecondary) }
                     Button(
                         onClick = { if (title.isNotBlank()) onSave(title, stage, details, isResolved) },
                         enabled = title.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = ObsidianBg),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("حفظ", fontWeight = FontWeight.Bold) }
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("حفظ", fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -828,18 +834,23 @@ fun DailyGoalDialog(
     onDismiss: () -> Unit,
     onSave: (Int) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     var goalText by remember { mutableStateOf(currentGoal.toString()) }
     val presets = listOf(500, 1000, 1500, 2000, 3000)
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = StudioSurface,
-            border = BorderStroke(1.dp, EditorialBorder)
+            shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceElevated,
+            border = BorderStroke(1.dp, colors.hairline)
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("الهدف اليومي للكتابة", color = GoldAccent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("حدد عدد الكلمات التي تطمح لكتابتها يومياً للحفاظ على وتيرة إنجازك.", color = InkMuted, fontSize = 13.sp)
+                Text("الهدف اليومي للكتابة", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary)
+                Text(
+                    "حدّد عدد الكلمات التي تستهدف كتابتها يومياً.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
+                )
 
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -849,13 +860,9 @@ fun DailyGoalDialog(
                         FilterChip(
                             selected = goalText == p.toString(),
                             onClick = { goalText = p.toString() },
-                            label = { Text("%,d كلمة".format(p), fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = GoldContainer,
-                                selectedLabelColor = GoldAccent,
-                                containerColor = ObsidianBg,
-                                labelColor = InkMuted
-                            )
+                            label = { Text("%,d".format(p), style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
                         )
                     }
                 }
@@ -863,30 +870,30 @@ fun DailyGoalDialog(
                 OutlinedTextField(
                     value = goalText,
                     onValueChange = { goalText = it.filter { c -> c.isDigit() } },
-                    label = { Text("هدف مخصّص (عدد الكلمات)") },
+                    label = { Text("عدد كلمات مخصّص") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, EditorialBorder),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("إلغاء", color = InkMuted) }
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("إلغاء", color = colors.inkSecondary) }
                     Button(
                         onClick = {
                             val parsed = (goalText.toIntOrNull() ?: currentGoal).coerceIn(100, 50000)
                             onSave(parsed)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = ObsidianBg),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("حفظ الهدف", fontWeight = FontWeight.Bold) }
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("حفظ الهدف", fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -899,6 +906,7 @@ fun NovelAnalyticsSheet(
     novel: Novel,
     onDismiss: () -> Unit
 ) {
+    val colors = MiraxTheme.colors
     val sortedChapters = remember(novel.chapters) { novel.chapters.sortedBy { it.orderIndex } }
     val totalWords = novel.totalWordCount
     val avgPerChapter = if (sortedChapters.isEmpty()) 0 else totalWords / sortedChapters.size
@@ -908,100 +916,98 @@ fun NovelAnalyticsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = StudioSurface
+        containerColor = colors.surfaceElevated
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.BarChart, null, tint = GoldAccent)
-                Text("تحليلات وإحصائيات الرواية", color = GoldAccent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Icon(Icons.Outlined.BarChart, contentDescription = null, tint = colors.ribbon, modifier = Modifier.size(MiraxIconSize.Md))
+                Text("إحصائيات المخطوطة", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary)
             }
 
-            // 2x2 Metrics Grid
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HorizontalDivider(color = colors.hairline)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AnalyticsMetricBox(
                     value = "%,d".format(totalWords),
                     label = "إجمالي الكلمات",
-                    accent = GoldAccent,
+                    accent = colors.inkPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 AnalyticsMetricBox(
-                    value = "~$pages صفحة",
-                    label = "حجم الكتاب المطبوع",
-                    accent = SkyInfo,
+                    value = "$pages صفحة",
+                    label = "تقدير الصفحات المطبوعة",
+                    accent = colors.cobalt,
                     modifier = Modifier.weight(1f)
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AnalyticsMetricBox(
                     value = "$readMins دقيقة",
-                    label = "زمن القراءة المقدّر",
-                    accent = VioletAccent,
+                    label = "زمن القراءة",
+                    accent = colors.inkPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 AnalyticsMetricBox(
-                    value = "${novel.completedChaptersCount}/${sortedChapters.size}",
-                    label = "فصول مكتملة",
-                    accent = EmeraldOk,
+                    value = "${novel.completedChaptersCount} من ${sortedChapters.size}",
+                    label = "الفصول المكتملة",
+                    accent = colors.sage,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = ObsidianBg,
-                border = BorderStroke(1.dp, EditorialBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("توزيع الكلمات على الفصول", color = InkWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("المتوسط: %,d كلمة".format(avgPerChapter), color = InkMuted, fontSize = 12.sp)
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("إيقاع الكلمات عبر الفصول", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
+                    Text("المتوسط: %,d".format(avgPerChapter), style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
+                }
 
-                    if (sortedChapters.isEmpty()) {
-                        Text("أضف فصولاً لعرض مخطط الإيقاع.", color = InkMuted, fontSize = 13.sp)
-                    } else {
-                        sortedChapters.forEachIndexed { idx, ch ->
-                            val frac = (ch.wordCount.toFloat() / maxChapterWords.toFloat()).coerceIn(0.04f, 1f)
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "${idx + 1}. ${ch.title}",
-                                        color = InkWhite,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text("%,d".format(ch.wordCount), color = GoldAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
+                if (sortedChapters.isEmpty()) {
+                    Text("أضف فصولاً لعرض التوزيع.", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
+                } else {
+                    sortedChapters.forEachIndexed { idx, ch ->
+                        val frac = (ch.wordCount.toFloat() / maxChapterWords.toFloat()).coerceIn(0.04f, 1f)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${idx + 1}. ${ch.title}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "%,d كلمة".format(ch.wordCount),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.inkSecondary
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(colors.surface)
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(7.dp)
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .background(StudioSurface)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(frac)
-                                            .height(7.dp)
-                                            .clip(RoundedCornerShape(99.dp))
-                                            .background(Brush.horizontalGradient(listOf(GoldDeep, GoldAccent)))
-                                    )
-                                }
+                                        .fillMaxWidth(frac)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(colors.ribbon)
+                                )
                             }
                         }
                     }
@@ -1015,18 +1021,19 @@ fun NovelAnalyticsSheet(
 private fun AnalyticsMetricBox(
     value: String,
     label: String,
-    accent: androidx.compose.ui.graphics.Color,
+    accent: Color,
     modifier: Modifier = Modifier
 ) {
+    val colors = MiraxTheme.colors
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = ObsidianBg,
-        border = BorderStroke(1.dp, EditorialBorder),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.hairline),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(value, color = accent, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(label, color = InkMuted, fontSize = 12.sp)
+            Text(value, style = MaterialTheme.typography.titleLarge, color = accent)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
         }
     }
 }

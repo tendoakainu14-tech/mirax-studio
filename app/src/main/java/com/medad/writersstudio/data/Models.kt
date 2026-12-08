@@ -9,8 +9,9 @@ import java.util.UUID
 
 @Serializable
 data class StudioSettings(
+    val useDarkTheme: Boolean = true,
     val dailyWordGoal: Int = 1000,
-    val editorThemeId: String = EditorCanvasTheme.OBSIDIAN.id,
+    val editorThemeId: String = EditorCanvasTheme.CARBON_INK.id,
     val editorFontSizeSp: Float = 18f,
     val editorLineHeightMultiplier: Float = 1.75f,
     val editorUseSerif: Boolean = true
@@ -105,60 +106,63 @@ enum class CoverPreset(
 ) {
     MIDNIGHT_GOLD(
         id = "midnight_gold",
-        labelAr = "ذهب منتصف الليل",
-        topColor = Color(0xFF181F34),
-        bottomColor = Color(0xFF090C14),
-        accentColor = Color(0xFFE5B869)
+        labelAr = "كتان فحمي",
+        topColor = Color(0xFF1F1E1C),
+        bottomColor = Color(0xFF121210),
+        accentColor = Color(0xFFC94A38)
     ),
     CRIMSON_VELVET(
         id = "crimson_velvet",
-        labelAr = "مخمل قرمزي",
-        topColor = Color(0xFF431624),
-        bottomColor = Color(0xFF14070C),
-        accentColor = Color(0xFFF4A89A)
+        labelAr = "قرمزي بندقي",
+        topColor = Color(0xFF5C211B),
+        bottomColor = Color(0xFF2D100D),
+        accentColor = Color(0xFFE8C8A0)
     ),
     EMERALD_NOIR(
         id = "emerald_noir",
-        labelAr = "زمرد داكن",
-        topColor = Color(0xFF0F2D2A),
-        bottomColor = Color(0xFF061110),
-        accentColor = Color(0xFF6EE7B7)
+        labelAr = "غلاف غابي",
+        topColor = Color(0xFF1C352B),
+        bottomColor = Color(0xFF0E1D17),
+        accentColor = Color(0xFFD5C49E)
     ),
     ROYAL_PLUM(
         id = "royal_plum",
-        labelAr = "بنفسجي ملكي",
-        topColor = Color(0xFF2B1940),
-        bottomColor = Color(0xFF0D0817),
-        accentColor = Color(0xFFD8B4FE)
+        labelAr = "برغندي كلاسيكي",
+        topColor = Color(0xFF3E1F2E),
+        bottomColor = Color(0xFF1C0E15),
+        accentColor = Color(0xFFE2C7B0)
     ),
     DEEP_OCEAN(
         id = "deep_ocean",
-        labelAr = "أعماق المحيط",
-        topColor = Color(0xFF102744),
-        bottomColor = Color(0xFF060E1A),
-        accentColor = Color(0xFF7DD3FC)
+        labelAr = "نيلي مطبعي",
+        topColor = Color(0xFF1C2D42),
+        bottomColor = Color(0xFF0E1722),
+        accentColor = Color(0xFFD8C6A3)
     ),
     DESERT_AMBER(
         id = "desert_amber",
-        labelAr = "كهرمان الصحراء",
-        topColor = Color(0xFF3E2613),
-        bottomColor = Color(0xFF140C06),
-        accentColor = Color(0xFFFBBF24)
+        labelAr = "جلد عتيق",
+        topColor = Color(0xFF4A311E),
+        bottomColor = Color(0xFF23160D),
+        accentColor = Color(0xFFEAD2AA)
     ),
     OBSIDIAN_ONYX(
         id = "obsidian_onyx",
-        labelAr = "عقيق أسود",
-        topColor = Color(0xFF20222A),
-        bottomColor = Color(0xFF090A0D),
-        accentColor = Color(0xFFD4D4D8)
+        labelAr = "ورق قطني",
+        topColor = Color(0xFFEBE5DA),
+        bottomColor = Color(0xFFDCD4C5),
+        accentColor = Color(0xFFB53827)
     ),
     SAPPHIRE_NIGHT(
         id = "sapphire_night",
-        labelAr = "ياقوت ليلي",
-        topColor = Color(0xFF162047),
-        bottomColor = Color(0xFF080C1F),
-        accentColor = Color(0xFF93C5FD)
+        labelAr = "حبر زيتي",
+        topColor = Color(0xFF2E3325),
+        bottomColor = Color(0xFF161912),
+        accentColor = Color(0xFFDCC9A3)
     );
+
+    val isLightCover: Boolean
+        get() = this == OBSIDIAN_ONYX
 
     companion object {
         fun fromId(id: String): CoverPreset =
@@ -170,34 +174,46 @@ enum class EditorCanvasTheme(
     val id: String,
     val labelAr: String,
     val canvasColor: Color,
+    val surfaceColor: Color,
+    val hairlineColor: Color,
     val textColor: Color,
+    val mutedColor: Color,
     val titleColor: Color
 ) {
-    OBSIDIAN(
-        id = "obsidian",
-        labelAr = "سينمائي داكن",
-        canvasColor = Color(0xFF090B10),
-        textColor = Color(0xFFF5F1EA),
-        titleColor = Color(0xFFE5B869)
+    CARBON_INK(
+        id = "carbon_ink",
+        labelAr = "حبر فحمي",
+        canvasColor = Color(0xFF111110),
+        surfaceColor = Color(0xFF191917),
+        hairlineColor = Color(0xFF2F2E2A),
+        textColor = Color(0xFFF2EFE9),
+        mutedColor = Color(0xFFA8A49B),
+        titleColor = Color(0xFFF2EFE9)
     ),
-    MIDNIGHT_INK(
-        id = "midnight_ink",
-        labelAr = "حبر الليل",
-        canvasColor = Color(0xFF0D1422),
-        textColor = Color(0xFFE6EEF9),
-        titleColor = Color(0xFF7DD3FC)
+    ARCHIVAL_PAPER(
+        id = "archival_paper",
+        labelAr = "ورق طباعة",
+        canvasColor = Color(0xFFFAF8F4),
+        surfaceColor = Color(0xFFF2EFE9),
+        hairlineColor = Color(0xFFE2DDD3),
+        textColor = Color(0xFF171614),
+        mutedColor = Color(0xFF5A564E),
+        titleColor = Color(0xFF171614)
     ),
-    WARM_SEPIA_NIGHT(
-        id = "warm_sepia_night",
-        labelAr = "ورقي ليلي دافئ",
-        canvasColor = Color(0xFF19140F),
-        textColor = Color(0xFFF2E6D3),
-        titleColor = Color(0xFFF0C27B)
+    NIGHT_SEPIA(
+        id = "night_sepia",
+        labelAr = "ليلي دافئ",
+        canvasColor = Color(0xFF1B1611),
+        surfaceColor = Color(0xFF241D17),
+        hairlineColor = Color(0xFF3A3026),
+        textColor = Color(0xFFF0E5D5),
+        mutedColor = Color(0xFFB2A391),
+        titleColor = Color(0xFFF0E5D5)
     );
 
     companion object {
         fun fromId(id: String): EditorCanvasTheme =
-            entries.firstOrNull { it.id == id } ?: OBSIDIAN
+            entries.firstOrNull { it.id == id } ?: CARBON_INK
     }
 }
 

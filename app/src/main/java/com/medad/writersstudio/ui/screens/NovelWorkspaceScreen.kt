@@ -21,32 +21,30 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
@@ -69,7 +67,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.medad.writersstudio.data.Chapter
 import com.medad.writersstudio.data.CharacterCard
@@ -84,17 +81,8 @@ import com.medad.writersstudio.ui.components.NovelEditorDialog
 import com.medad.writersstudio.ui.components.PlotNoteDialog
 import com.medad.writersstudio.ui.components.WorldEntryDialog
 import com.medad.writersstudio.ui.components.editorialTextFieldColors
-import com.medad.writersstudio.ui.theme.CrimsonAlert
-import com.medad.writersstudio.ui.theme.EditorialBorder
-import com.medad.writersstudio.ui.theme.EmeraldOk
-import com.medad.writersstudio.ui.theme.GoldAccent
-import com.medad.writersstudio.ui.theme.GoldContainer
-import com.medad.writersstudio.ui.theme.InkMuted
-import com.medad.writersstudio.ui.theme.InkWhite
-import com.medad.writersstudio.ui.theme.ObsidianBg
-import com.medad.writersstudio.ui.theme.SkyInfo
-import com.medad.writersstudio.ui.theme.StudioSurface
-import com.medad.writersstudio.ui.theme.StudioSurfaceHigh
+import com.medad.writersstudio.ui.theme.MiraxIconSize
+import com.medad.writersstudio.ui.theme.MiraxTheme
 import java.io.File
 
 @Composable
@@ -137,6 +125,7 @@ fun NovelWorkspaceScreen(
     onTogglePlotResolved: (String) -> Unit,
     onDeletePlotNote: (String) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     var selectedTab by remember { mutableIntStateOf(0) }
     var showEditNovelDialog by remember { mutableStateOf(false) }
     var showAnalyticsSheet by remember { mutableStateOf(false) }
@@ -155,22 +144,22 @@ fun NovelWorkspaceScreen(
     var showPlotDialog by remember { mutableStateOf(false) }
     var editingPlot by remember { mutableStateOf<PlotNote?>(null) }
 
-    val tabs = listOf(
-        "الفصول" to Icons.AutoMirrored.Rounded.MenuBook,
-        "الشخصيات" to Icons.Rounded.People,
-        "العالم" to Icons.Rounded.Public,
-        "الحبكة" to Icons.Rounded.AccountTree
+    val tabLabels = listOf(
+        "الفصول (${novel.chapters.size})",
+        "الشخصيات",
+        "العالم",
+        "الحبكة"
     )
 
     val fabLabel = when (selectedTab) {
         0 -> "فصل جديد"
         1 -> "شخصية جديدة"
-        2 -> "عنصر عالم"
-        else -> "ملاحظة حبكة"
+        2 -> "مدخل عالم"
+        else -> "نقطة حبكة"
     }
 
     Scaffold(
-        containerColor = ObsidianBg,
+        containerColor = colors.canvas,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -194,11 +183,11 @@ fun NovelWorkspaceScreen(
                         }
                     }
                 },
-                containerColor = GoldAccent,
-                contentColor = ObsidianBg,
-                shape = RoundedCornerShape(16.dp),
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text(fabLabel, fontWeight = FontWeight.Bold) }
+                containerColor = colors.ribbon,
+                contentColor = colors.onRibbon,
+                shape = RoundedCornerShape(12.dp),
+                icon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(MiraxIconSize.Md)) },
+                text = { Text(fabLabel, style = MaterialTheme.typography.labelLarge) }
             )
         }
     ) { padding ->
@@ -207,47 +196,61 @@ fun NovelWorkspaceScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Top Studio Action Bar
+            // Minimal Editorial Top Bar (48dp touch targets throughout)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع", tint = InkWhite)
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "العودة للمكتبة",
+                        tint = colors.inkPrimary,
+                        modifier = Modifier.size(MiraxIconSize.Md)
+                    )
                 }
-                Text(
-                    text = "استوديو الرواية",
-                    color = GoldAccent,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { showAnalyticsSheet = true }) {
-                        Icon(Icons.Rounded.BarChart, contentDescription = "الإحصائيات", tint = SkyInfo)
+                        Icon(
+                            Icons.Outlined.BarChart,
+                            contentDescription = "إحصائيات الرواية",
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(MiraxIconSize.Md)
+                        )
                     }
                     Box {
                         IconButton(onClick = { exportMenuExpanded = true }) {
-                            Icon(Icons.Rounded.Share, contentDescription = "تصدير", tint = InkWhite)
+                            Icon(
+                                Icons.Outlined.Share,
+                                contentDescription = "تصدير الرواية",
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(MiraxIconSize.Md)
+                            )
                         }
                         DropdownMenu(
                             expanded = exportMenuExpanded,
                             onDismissRequest = { exportMenuExpanded = false },
-                            containerColor = StudioSurfaceHigh
+                            containerColor = colors.surfaceElevated
                         ) {
                             DropdownMenuItem(
-                                text = { Text("تصدير ككتاب PDF احترافي", color = InkWhite, fontWeight = FontWeight.SemiBold) },
-                                leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, null, tint = GoldAccent) },
+                                text = { Text("تصدير ككتاب PDF", color = colors.inkPrimary) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.PictureAsPdf, null, tint = colors.ribbon, modifier = Modifier.size(MiraxIconSize.Sm))
+                                },
                                 onClick = {
                                     exportMenuExpanded = false
                                     onExportPdf()
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("تصدير كمخطوطة نصية (TXT)", color = InkWhite) },
-                                leadingIcon = { Icon(Icons.Rounded.Description, null, tint = SkyInfo) },
+                                text = { Text("تصدير كمخطوطة نصية (TXT)", color = colors.inkPrimary) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Description, null, tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Sm))
+                                },
                                 onClick = {
                                     exportMenuExpanded = false
                                     onExportText()
@@ -256,139 +259,123 @@ fun NovelWorkspaceScreen(
                         }
                     }
                     IconButton(onClick = { showEditNovelDialog = true }) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "تعديل الغلاف والبيانات", tint = GoldAccent)
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = "تحرير بيانات الرواية والغلاف",
+                            tint = colors.inkPrimary,
+                            modifier = Modifier.size(MiraxIconSize.Md)
+                        )
                     }
                 }
             }
 
-            // Hero Header Card
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = StudioSurface,
-                border = BorderStroke(1.dp, EditorialBorder),
+            // Unboxed Editorial Book Header
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BookCoverArt(
-                        title = novel.title,
-                        subtitle = novel.subtitle,
-                        author = novel.author,
-                        genre = novel.genre,
-                        coverImagePath = novel.coverImagePath,
-                        coverPresetId = novel.coverPresetId,
-                        compact = true,
-                        modifier = Modifier
-                            .width(76.dp)
-                            .clickable { showEditNovelDialog = true }
-                    )
+                BookCoverArt(
+                    title = novel.title,
+                    subtitle = novel.subtitle,
+                    author = novel.author,
+                    genre = novel.genre,
+                    coverImagePath = novel.coverImagePath,
+                    coverPresetId = novel.coverPresetId,
+                    compact = true,
+                    modifier = Modifier
+                        .width(74.dp)
+                        .clickable { showEditNovelDialog = true }
+                )
 
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = novel.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colors.inkPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (novel.subtitle.isNotBlank()) {
                         Text(
-                            text = novel.title,
-                            color = InkWhite,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            maxLines = 2,
+                            text = novel.subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontStyle = FontStyle.Italic,
+                            color = colors.inkSecondary,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (novel.subtitle.isNotBlank()) {
-                            Text(
-                                text = novel.subtitle,
-                                color = InkMuted,
-                                fontSize = 12.sp,
-                                fontStyle = FontStyle.Italic,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    }
+                    Text(
+                        text = "${novel.genre}  |  ${novel.status}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.ribbon
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text(
-                            text = "${novel.genre} • ${novel.status}",
-                            color = GoldAccent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = "%,d / %,d كلمة".format(novel.totalWordCount, novel.targetWordCount),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary
                         )
-                        if (novel.synopsis.isNotBlank()) {
-                            Text(
-                                text = novel.synopsis,
-                                color = InkMuted,
-                                fontSize = 12.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "%,d / %,d كلمة".format(novel.totalWordCount, novel.targetWordCount),
-                                color = InkWhite,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "${(novel.progressFraction * 100).toInt()}%",
-                                color = GoldAccent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        LinearProgressIndicator(
-                            progress = { novel.progressFraction },
-                            color = GoldAccent,
-                            trackColor = ObsidianBg,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(99.dp))
+                        Text(
+                            text = "${(novel.progressFraction * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkPrimary
                         )
                     }
+                    LinearProgressIndicator(
+                        progress = { novel.progressFraction },
+                        color = colors.ribbon,
+                        trackColor = colors.hairline,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 4-Tab Studio Bar
+            // Clean Text-Only Editorial Section Tabs
             TabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = ObsidianBg,
-                contentColor = GoldAccent,
+                containerColor = colors.canvas,
+                contentColor = colors.inkPrimary,
+                divider = { HorizontalDivider(color = colors.hairline) },
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = GoldAccent
+                        height = 2.5.dp,
+                        color = colors.ribbon
                     )
                 }
             ) {
-                tabs.forEachIndexed { idx, (label, icon) ->
+                tabLabels.forEachIndexed { idx, label ->
                     Tab(
                         selected = selectedTab == idx,
                         onClick = { selectedTab = idx },
                         text = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         },
-                        selectedContentColor = GoldAccent,
-                        unselectedContentColor = InkMuted
+                        selectedContentColor = colors.inkPrimary,
+                        unselectedContentColor = colors.inkSecondary
                     )
                 }
             }
 
-            // Tab Content
             when (selectedTab) {
                 0 -> ChaptersTabContent(
                     chapters = novel.chapters.sortedBy { it.orderIndex },
@@ -444,8 +431,8 @@ fun NovelWorkspaceScreen(
     if (showAddChapterDialog) {
         AlertDialog(
             onDismissRequest = { showAddChapterDialog = false },
-            containerColor = StudioSurface,
-            title = { Text("إضافة فصل جديد", color = GoldAccent, fontWeight = FontWeight.Bold) },
+            containerColor = colors.surfaceElevated,
+            title = { Text("فصل جديد", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -454,16 +441,16 @@ fun NovelWorkspaceScreen(
                         label = { Text("عنوان الفصل") },
                         singleLine = true,
                         colors = editorialTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = newChapterSummary,
                         onValueChange = { newChapterSummary = it },
-                        label = { Text("ملخص سريع للمشهد (اختياري)") },
+                        label = { Text("ملخص المشهد (اختياري)") },
                         minLines = 2,
                         colors = editorialTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -472,10 +459,10 @@ fun NovelWorkspaceScreen(
                 TextButton(onClick = {
                     onAddChapter(newChapterTitle, newChapterSummary)
                     showAddChapterDialog = false
-                }) { Text("إنشاء وبدء الكتابة", color = GoldAccent, fontWeight = FontWeight.Bold) }
+                }) { Text("إنشاء والبدء بالكتابة", color = colors.ribbon) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddChapterDialog = false }) { Text("إلغاء", color = InkMuted) }
+                TextButton(onClick = { showAddChapterDialog = false }) { Text("إلغاء", color = colors.inkSecondary) }
             }
         )
     }
@@ -522,117 +509,139 @@ private fun ChaptersTabContent(
     onMoveChapter: (String, Boolean) -> Unit,
     onDeleteChapter: (String) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     if (chapters.isEmpty()) {
-        EmptyStudioHint("لا توجد فصول بعد", "اضغط على «فصل جديد» لبدء كتابة الرواية.")
+        EmptyDeskMessage("لا توجد فصول بعد", "اضغط على «فصل جديد» لكتابة أول مشاهد الرواية.")
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(chapters, key = { _, ch -> ch.id }) { idx, chapter ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = StudioSurface,
-                border = BorderStroke(1.dp, EditorialBorder),
+            var menuExpanded by remember { mutableStateOf(false) }
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onOpenChapter(chapter.id) }
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(GoldContainer)
-                            .border(1.dp, GoldAccent.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${idx + 1}",
-                            color = GoldAccent,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
+                    // Clean literary chapter index numeral
+                    Text(
+                        text = "%02d".format(idx + 1),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontFamily = FontFamily.Serif,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.width(30.dp)
+                    )
 
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = chapter.title,
-                            color = InkWhite,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.inkPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (chapter.summary.isNotBlank()) {
                             Text(
                                 text = chapter.summary,
-                                color = InkMuted,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (chapter.status == "مكتمل") colors.sage else colors.ribbon)
+                                )
+                                Text(
+                                    text = chapter.status,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (chapter.status == "مكتمل") colors.sage else colors.inkSecondary
+                                )
+                            }
                             Text(
-                                text = chapter.status,
-                                color = if (chapter.status == "مكتمل") EmeraldOk else GoldAccent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
+                                text = "%,d كلمة".format(chapter.wordCount),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkSecondary
                             )
-                            Text("${chapter.wordCount} كلمة", color = InkMuted, fontSize = 11.sp)
-                            Text("${estimateReadingMinutes(chapter.wordCount)} د قراءة", color = InkMuted, fontSize = 11.sp)
+                            Text(
+                                text = "${estimateReadingMinutes(chapter.wordCount)} د قراءة",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkSecondary
+                            )
                         }
                     }
 
-                    // Reorder Controls + Delete
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (chapters.size > 1) {
-                            IconButton(
-                                onClick = { onMoveChapter(chapter.id, true) },
-                                enabled = idx > 0,
-                                modifier = Modifier.size(26.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.KeyboardArrowUp,
-                                    contentDescription = "تحريك للأعلى",
-                                    tint = if (idx > 0) InkWhite else EditorialBorder,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = { onMoveChapter(chapter.id, false) },
-                                enabled = idx < chapters.lastIndex,
-                                modifier = Modifier.size(26.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = "تحريك للأسفل",
-                                    tint = if (idx < chapters.lastIndex) InkWhite else EditorialBorder,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                    // Single clean 48dp overflow menu (replaces crammed micro-buttons)
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Outlined.MoreVert,
+                                contentDescription = "خيارات الفصل",
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(MiraxIconSize.Md)
+                            )
                         }
-                    }
-
-                    IconButton(
-                        onClick = { onDeleteChapter(chapter.id) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.DeleteOutline,
-                            contentDescription = "حذف الفصل",
-                            tint = InkMuted,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            containerColor = colors.surfaceElevated
+                        ) {
+                            if (idx > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("تحريك للأعلى", color = colors.inkPrimary) },
+                                    leadingIcon = { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onMoveChapter(chapter.id, true)
+                                    }
+                                )
+                            }
+                            if (idx < chapters.lastIndex) {
+                                DropdownMenuItem(
+                                    text = { Text("تحريك للأسفل", color = colors.inkPrimary) },
+                                    leadingIcon = { Icon(Icons.Outlined.KeyboardArrowDown, null, tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onMoveChapter(chapter.id, false)
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("حذف الفصل", color = colors.danger) },
+                                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm)) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDeleteChapter(chapter.id)
+                                }
+                            )
+                        }
                     }
                 }
+                HorizontalDivider(
+                    color = colors.hairline,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
             }
         }
     }
@@ -644,38 +653,42 @@ private fun CharactersTabContent(
     onEdit: (CharacterCard) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     if (characters.isEmpty()) {
-        EmptyStudioHint("لا توجد شخصيات مسجّلة", "أنشئ بطاقات لشخصيات روايتك مع صورها ودوافعها وعلاقاتها.")
+        EmptyDeskMessage("ملف الشخصيات فارغ", "سجّل شخصيات روايتك ودوافعها وعلاقاتها لتعود إليها أثناء الكتابة.")
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(characters, key = { _, c -> c.id }) { _, character ->
             val avatarFile = character.avatarPath?.let { File(it) }?.takeIf { it.exists() }
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = StudioSurface,
-                border = BorderStroke(1.dp, EditorialBorder),
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onEdit(character) }
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(GoldContainer)
-                                    .border(1.dp, GoldAccent.copy(alpha = 0.5f), CircleShape),
+                                    .background(colors.surface)
+                                    .border(1.dp, colors.hairline, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (avatarFile != null) {
@@ -688,35 +701,41 @@ private fun CharactersTabContent(
                                 } else {
                                     Text(
                                         text = character.name.take(1),
-                                        color = GoldAccent,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontFamily = FontFamily.Serif,
+                                        color = colors.ribbon
                                     )
                                 }
                             }
                             Column {
-                                Text(character.name, color = InkWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text(character.role, color = GoldAccent, fontSize = 12.sp)
+                                Text(character.name, style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
+                                Text(character.role, style = MaterialTheme.typography.labelMedium, color = colors.ribbon)
                             }
                         }
                         IconButton(onClick = { onDelete(character.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "حذف", tint = InkMuted, modifier = Modifier.size(20.dp))
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "حذف الشخصية",
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(MiraxIconSize.Sm)
+                            )
                         }
                     }
 
                     if (character.ageOrAppearance.isNotBlank()) {
-                        Text("المظهر: ${character.ageOrAppearance}", color = InkMuted, fontSize = 12.sp)
+                        Text("المظهر: ${character.ageOrAppearance}", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
                     }
                     if (character.motivation.isNotBlank()) {
-                        Text("الدافع: ${character.motivation}", color = InkWhite.copy(alpha = 0.92f), fontSize = 13.sp)
+                        Text("الدافع: ${character.motivation}", style = MaterialTheme.typography.bodyMedium, color = colors.inkPrimary)
                     }
                     if (character.relationships.isNotBlank()) {
-                        Text("العلاقات: ${character.relationships}", color = SkyInfo, fontSize = 12.sp)
+                        Text("العلاقات: ${character.relationships}", style = MaterialTheme.typography.bodyMedium, color = colors.cobalt)
                     }
                     if (character.notes.isNotBlank()) {
-                        Text(character.notes, color = InkMuted, fontSize = 12.sp)
+                        Text(character.notes, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
                     }
                 }
+                HorizontalDivider(color = colors.hairline, modifier = Modifier.padding(horizontal = 20.dp))
             }
         }
     }
@@ -728,42 +747,53 @@ private fun WorldTabContent(
     onEdit: (WorldEntry) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     if (entries.isEmpty()) {
-        EmptyStudioHint("عالم روايتك لم يُبنَ بعد", "وثّق المدن، التاريخ، الأنظمة، والفصائل هنا.")
+        EmptyDeskMessage("موسوعة العالم فارغة", "وثّق المدن، التاريخ، الأنظمة، والفصائل في عالم روايتك.")
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(entries, key = { _, e -> e.id }) { _, entry ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = StudioSurface,
-                border = BorderStroke(1.dp, EditorialBorder),
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onEdit(entry) }
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(entry.category, color = SkyInfo, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            Text(entry.title, color = InkWhite, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(entry.category, style = MaterialTheme.typography.labelMedium, color = colors.cobalt)
+                            Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
                         }
                         IconButton(onClick = { onDelete(entry.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "حذف", tint = InkMuted, modifier = Modifier.size(20.dp))
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "حذف المدخل",
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(MiraxIconSize.Sm)
+                            )
                         }
                     }
                     if (entry.description.isNotBlank()) {
-                        Text(entry.description, color = InkMuted, fontSize = 13.sp, lineHeight = 20.sp)
+                        Text(
+                            entry.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                            modifier = Modifier.padding(end = 12.dp)
+                        )
                     }
                 }
+                HorizontalDivider(color = colors.hairline, modifier = Modifier.padding(horizontal = 20.dp))
             }
         }
     }
@@ -776,85 +806,85 @@ private fun PlotTabContent(
     onEdit: (PlotNote) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val colors = MiraxTheme.colors
     if (notes.isEmpty()) {
-        EmptyStudioHint("لا توجد ملاحظات حبكة بعد", "خطّط نقاط التحول والذروة والأفكار المفاجئة هنا.")
+        EmptyDeskMessage("خريطة الحبكة فارغة", "أضف نقاط التحول والذروة والأفكار السردية لتنظيم مسار القصة.")
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(notes, key = { _, n -> n.id }) { _, note ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = StudioSurface,
-                border = BorderStroke(1.dp, if (note.isResolved) EmeraldOk.copy(alpha = 0.4f) else EditorialBorder),
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onEdit(note) }
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    IconButton(
-                        onClick = { onToggleResolved(note.id) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                    IconButton(onClick = { onToggleResolved(note.id) }) {
                         Icon(
-                            imageVector = if (note.isResolved) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                            contentDescription = "تبديل الحالة",
-                            tint = if (note.isResolved) EmeraldOk else GoldAccent
+                            imageVector = if (note.isResolved) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                            contentDescription = if (note.isResolved) "تمت كتابة هذا الحدث" else "تحديد كمكتمل",
+                            tint = if (note.isResolved) colors.sage else colors.ribbon,
+                            modifier = Modifier.size(MiraxIconSize.Md)
                         )
                     }
 
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(note.arcStage, color = GoldAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(note.arcStage, style = MaterialTheme.typography.labelMedium, color = colors.ribbon)
                         Text(
                             text = note.title,
-                            color = if (note.isResolved) InkMuted else InkWhite,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (note.isResolved) colors.inkSecondary else colors.inkPrimary,
                             textDecoration = if (note.isResolved) TextDecoration.LineThrough else TextDecoration.None
                         )
                         if (note.details.isNotBlank()) {
-                            Text(note.details, color = InkMuted, fontSize = 13.sp, lineHeight = 20.sp)
+                            Text(note.details, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
                         }
                     }
 
                     IconButton(onClick = { onDelete(note.id) }) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "حذف", tint = InkMuted, modifier = Modifier.size(20.dp))
+                        Icon(
+                            Icons.Outlined.DeleteOutline,
+                            contentDescription = "حذف الملاحظة",
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(MiraxIconSize.Sm)
+                        )
                     }
                 }
+                HorizontalDivider(color = colors.hairline, modifier = Modifier.padding(horizontal = 20.dp))
             }
         }
     }
 }
 
 @Composable
-private fun EmptyStudioHint(title: String, subtitle: String) {
-    Box(
+private fun EmptyDeskMessage(title: String, subtitle: String) {
+    val colors = MiraxTheme.colors
+    Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = StudioSurface,
-            border = BorderStroke(1.dp, EditorialBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(title, color = InkWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(subtitle, color = InkMuted, fontSize = 13.sp)
-            }
-        }
+        Box(
+            modifier = Modifier
+                .width(28.dp)
+                .height(2.5.dp)
+                .background(colors.ribbon)
+        )
+        Text(title, style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
     }
 }
