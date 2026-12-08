@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.medad.writersstudio.ui.theme.MiraxIconSize
 import com.medad.writersstudio.ui.theme.MiraxTheme
 
@@ -43,14 +47,16 @@ data class MiraxBottomNavItem(
     val contentDescription: String = label,
     val selected: Boolean = false,
     val isPrimaryAction: Boolean = false,
+    val isLocked: Boolean = false,
+    val badgeText: String? = null,
     val onClick: () -> Unit
 )
 
 /**
  * Unified Architectural Editorial Bottom Bar (Arabic Literary Press).
  * - Single Outlined icon family, always paired with crisp Arabic labels.
+ * - Supports primary center action and locked "Coming Soon" teaser tabs with lock badge.
  * - >= 48dp touch targets, dual visual state cues (indicator bar + capsule + label weight).
- * - Respects system navigation insets gracefully while staying flush when nav bar is auto-hidden.
  */
 @Composable
 fun MiraxBottomBar(
@@ -58,6 +64,8 @@ fun MiraxBottomBar(
     modifier: Modifier = Modifier
 ) {
     val colors = MiraxTheme.colors
+    val isDense = items.size >= 6
+    val capsuleWidth = if (isDense) 40.dp else 46.dp
 
     Surface(
         color = colors.surface,
@@ -74,12 +82,18 @@ fun MiraxBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = if (isDense) 4.dp else 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
                     val interactionSource = remember { MutableInteractionSource() }
+                    val labelStyle = if (isDense) {
+                        MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp)
+                    } else {
+                        MaterialTheme.typography.labelMedium
+                    }
+
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -96,13 +110,13 @@ fun MiraxBottomBar(
                             }
                             .padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         if (item.isPrimaryAction) {
                             Spacer(modifier = Modifier.height(2.5.dp))
                             Box(
                                 modifier = Modifier
-                                    .width(46.dp)
+                                    .width(capsuleWidth)
                                     .height(34.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(colors.ribbon),
@@ -117,7 +131,7 @@ fun MiraxBottomBar(
                             }
                             Text(
                                 text = item.label,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = labelStyle,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.inkPrimary,
                                 maxLines = 1,
@@ -125,21 +139,40 @@ fun MiraxBottomBar(
                                 overflow = TextOverflow.Ellipsis
                             )
                         } else {
-                            // Top Bookbinder's Carmine indicator bar for selected state
-                            Box(
-                                modifier = Modifier
-                                    .width(22.dp)
-                                    .height(2.5.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(
-                                        if (item.selected) colors.ribbon else colors.surface
+                            // Top indicator bar OR compact "قريباً" micro-badge
+                            if (item.badgeText != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(colors.ribbonSoft)
+                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                ) {
+                                    Text(
+                                        text = item.badgeText,
+                                        color = colors.ribbon,
+                                        fontSize = 8.5.sp,
+                                        lineHeight = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
-                            )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .width(22.dp)
+                                        .height(2.5.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(
+                                            if (item.selected) colors.ribbon else colors.surface
+                                        )
+                                )
+                            }
 
                             Box(
                                 modifier = Modifier
-                                    .width(46.dp)
-                                    .height(32.dp)
+                                    .width(capsuleWidth)
+                                    .height(30.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(
                                         if (item.selected) colors.ribbon.copy(alpha = 0.14f)
@@ -150,16 +183,41 @@ fun MiraxBottomBar(
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = if (item.selected) colors.ribbon else colors.inkSecondary,
-                                    modifier = Modifier.size(MiraxIconSize.Md)
+                                    tint = when {
+                                        item.selected -> colors.ribbon
+                                        item.isLocked -> colors.inkSecondary.copy(alpha = 0.65f)
+                                        else -> colors.inkSecondary
+                                    },
+                                    modifier = Modifier.size(if (isDense) 20.dp else MiraxIconSize.Md)
                                 )
+                                if (item.isLocked) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .size(14.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.surfaceElevated),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Lock,
+                                            contentDescription = null,
+                                            tint = colors.ribbon,
+                                            modifier = Modifier.size(9.dp)
+                                        )
+                                    }
+                                }
                             }
 
                             Text(
                                 text = item.label,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = labelStyle,
                                 fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (item.selected) colors.inkPrimary else colors.inkSecondary,
+                                color = when {
+                                    item.selected -> colors.inkPrimary
+                                    item.isLocked -> colors.inkSecondary.copy(alpha = 0.78f)
+                                    else -> colors.inkSecondary
+                                },
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis

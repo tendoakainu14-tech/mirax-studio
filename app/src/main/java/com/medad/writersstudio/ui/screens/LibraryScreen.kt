@@ -1,6 +1,9 @@
 package com.medad.writersstudio.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -33,7 +37,9 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.MovieCreation
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.AlertDialog
@@ -61,6 +67,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.medad.writersstudio.data.BackupSummary
@@ -119,8 +130,10 @@ fun LibraryScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var showDailyGoalDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    var showAnimeMangaDialog by remember { mutableStateOf(false) }
     var editingNovel by remember { mutableStateOf<Novel?>(null) }
     var deletingNovel by remember { mutableStateOf<Novel?>(null) }
+    val context = LocalContext.current
 
     val latestNovel = remember(novels) { novels.maxByOrNull { it.updatedAt } }
     val latestChapter = remember(latestNovel) {
@@ -148,6 +161,14 @@ fun LibraryScreen(
             MiraxBottomBar(
                 items = listOf(
                     MiraxBottomNavItem(
+                        label = "أنميشن",
+                        icon = Icons.Outlined.MovieCreation,
+                        contentDescription = "الأنميشن والمانجا — مغلق، قريباً",
+                        isLocked = true,
+                        badgeText = "قريباً",
+                        onClick = { showAnimeMangaDialog = true }
+                    ),
+                    MiraxBottomNavItem(
                         label = "المكتبة",
                         icon = Icons.Outlined.AutoStories,
                         contentDescription = "العودة لأعلى المكتبة",
@@ -161,17 +182,17 @@ fun LibraryScreen(
                         }
                     ),
                     MiraxBottomNavItem(
-                        label = "الهدف",
-                        icon = Icons.Outlined.Flag,
-                        contentDescription = "تعديل الهدف اليومي",
-                        onClick = { showDailyGoalDialog = true }
-                    ),
-                    MiraxBottomNavItem(
                         label = "رواية",
                         icon = Icons.Outlined.Add,
                         contentDescription = "إنشاء رواية جديدة",
                         isPrimaryAction = true,
                         onClick = { showCreateDialog = true }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "الهدف",
+                        icon = Icons.Outlined.Flag,
+                        contentDescription = "تعديل الهدف اليومي",
+                        onClick = { showDailyGoalDialog = true }
                     ),
                     MiraxBottomNavItem(
                         label = "احتياطي",
@@ -204,35 +225,53 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // 1. Clean Editorial Masthead (Zero top icon clutter, strictly below status bar)
+            // 1. Clean Editorial Masthead + Facebook Community Shortcut (strictly below status bar)
             item(span = { GridItemSpan(2) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            // Bookbinder's Carmine Ribbon signature bar
-                            Box(
-                                modifier = Modifier
-                                    .width(4.dp)
-                                    .height(26.dp)
-                                    .background(colors.ribbon, RoundedCornerShape(2.dp))
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Bookbinder's Carmine Ribbon signature bar
+                                Box(
+                                    modifier = Modifier
+                                        .width(4.dp)
+                                        .height(26.dp)
+                                        .background(colors.ribbon, RoundedCornerShape(2.dp))
+                                )
+                                Text(
+                                    text = "ميراكس استوديو",
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = colors.inkPrimary
+                                )
+                            }
                             Text(
-                                text = "ميراكس استوديو",
-                                style = MaterialTheme.typography.displaySmall,
-                                color = colors.inkPrimary
+                                text = "مكتب تأليف الروايات",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.padding(start = 12.dp)
                             )
                         }
-                        Text(
-                            text = "مكتب تأليف الروايات",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.inkSecondary,
-                            modifier = Modifier.padding(start = 12.dp)
+
+                        FacebookCommunityIconButton(
+                            onClick = {
+                                runCatching {
+                                    val intent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://www.facebook.com/groups/918194596679289")
+                                    )
+                                    context.startActivity(intent)
+                                }
+                            }
                         )
                     }
 
@@ -557,6 +596,48 @@ fun LibraryScreen(
         )
     }
 
+    if (showAnimeMangaDialog) {
+        AlertDialog(
+            onDismissRequest = { showAnimeMangaDialog = false },
+            containerColor = colors.surfaceElevated,
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(colors.ribbonSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.Lock,
+                        contentDescription = null,
+                        tint = colors.ribbon,
+                        modifier = Modifier.size(MiraxIconSize.Md)
+                    )
+                }
+            },
+            title = {
+                Text(
+                    text = "استوديو الأنميشن والمانجا — قريباً",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "هذا القسم مغلق حالياً وقيد التطوير. سيتيح لك قريباً تخطيط لوحات المانجا (Storyboard)، تقسيم الصفحات، وبناء مشاهد الأنميشن المرتبطة برواياتك مباشرة داخل ميراكس استوديو.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showAnimeMangaDialog = false }) {
+                    Text("حسناً", color = colors.ribbon)
+                }
+            }
+        )
+    }
+
     deletingNovel?.let { novel ->
         AlertDialog(
             onDismissRequest = { deletingNovel = null },
@@ -579,6 +660,69 @@ fun LibraryScreen(
                 TextButton(onClick = { deletingNovel = null }) { Text("إلغاء", color = colors.inkSecondary) }
             }
         )
+    }
+}
+
+/**
+ * Crisp geometric Facebook community icon button (48dp accessible touch target).
+ * Uses an authentic vector 'f' glyph inside Facebook's signature #1877F2 circle.
+ */
+@Composable
+private fun FacebookCommunityIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(48.dp)
+            .semantics { contentDescription = "مجموعة ميراكس استوديو على فيسبوك" }
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF1877F2)),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(34.dp)) {
+                val w = size.width
+                val h = size.height
+                val fPath = Path().apply {
+                    // Authentic Facebook 'f' silhouette scaled cleanly to 34dp circle
+                    moveTo(w * 0.56f, h * 0.96f)
+                    lineTo(w * 0.56f, h * 0.58f)
+                    lineTo(w * 0.69f, h * 0.58f)
+                    lineTo(w * 0.71f, h * 0.44f)
+                    lineTo(w * 0.56f, h * 0.44f)
+                    lineTo(w * 0.56f, h * 0.36f)
+                    cubicTo(
+                        w * 0.56f, h * 0.30f,
+                        w * 0.58f, h * 0.27f,
+                        w * 0.65f, h * 0.27f
+                    )
+                    lineTo(w * 0.72f, h * 0.27f)
+                    lineTo(w * 0.72f, h * 0.14f)
+                    cubicTo(
+                        w * 0.70f, h * 0.14f,
+                        w * 0.65f, h * 0.13f,
+                        w * 0.59f, h * 0.13f
+                    )
+                    cubicTo(
+                        w * 0.47f, h * 0.13f,
+                        w * 0.40f, h * 0.21f,
+                        w * 0.40f, h * 0.34f
+                    )
+                    lineTo(w * 0.40f, h * 0.44f)
+                    lineTo(w * 0.28f, h * 0.44f)
+                    lineTo(w * 0.28f, h * 0.58f)
+                    lineTo(w * 0.40f, h * 0.58f)
+                    lineTo(w * 0.40f, h * 0.96f)
+                    close()
+                }
+                drawPath(path = fPath, color = Color.White)
+            }
+        }
     }
 }
 
