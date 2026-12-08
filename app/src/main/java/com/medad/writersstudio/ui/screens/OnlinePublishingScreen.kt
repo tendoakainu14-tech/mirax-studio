@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Comment
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
@@ -36,12 +35,13 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
 import androidx.compose.material.icons.outlined.Visibility
@@ -68,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.medad.writersstudio.data.AdminDashboardData
 import com.medad.writersstudio.data.NOVEL_GENRES
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.OnlineAuthResult
@@ -91,8 +93,12 @@ import com.medad.writersstudio.data.OnlineChapter
 import com.medad.writersstudio.data.OnlineComment
 import com.medad.writersstudio.data.OnlineNovel
 import com.medad.writersstudio.data.OnlineNovelDetails
+import com.medad.writersstudio.data.OnlineUserProfile
 import com.medad.writersstudio.data.StudioDatabase
+import com.medad.writersstudio.ui.components.AdminModerationDialog
+import com.medad.writersstudio.ui.components.AuthorPublicProfileDialog
 import com.medad.writersstudio.ui.components.BookCoverArt
+import com.medad.writersstudio.ui.components.OnlineProfilePanel
 import com.medad.writersstudio.ui.components.editorialChipColors
 import com.medad.writersstudio.ui.components.editorialTextFieldColors
 import com.medad.writersstudio.ui.theme.MiraxIconSize
@@ -102,11 +108,14 @@ import com.medad.writersstudio.ui.theme.MiraxTheme
 fun OnlinePublishingScreen(
     db: StudioDatabase,
     onlineNovels: List<OnlineNovel>,
+    onlineProfile: OnlineUserProfile?,
     isLoading: Boolean,
     errorMessage: String?,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onCheckServerHealth: (onComplete: (Result<Int>) -> Unit) -> Unit,
+    onImportAvatar: suspend (android.net.Uri) -> String?,
+    onUpdateProfile: (bio: String?, avatarPath: String?, clearAvatar: Boolean, onComplete: (Result<OnlineUserProfile>) -> Unit) -> Unit,
+    onLoadPublicProfile: (userId: String, onComplete: (Result<OnlineUserProfile>) -> Unit) -> Unit,
     onSignUp: (email: String, password: String, penName: String, onComplete: (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignIn: (email: String, password: String, onComplete: (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignOut: () -> Unit,
@@ -119,7 +128,12 @@ fun OnlinePublishingScreen(
     onUnpublishNovel: (novel: Novel, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onLoadDetails: (novelId: String, onResult: (Result<OnlineNovelDetails>) -> Unit) -> Unit,
     onPostComment: (novelId: String, body: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
-    onLikeNovel: (novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit
+    onLikeNovel: (novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
+    onReportNovel: (novelId: String, reason: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
+    onAdminLogin: (passcode: String, onComplete: (Result<String>) -> Unit) -> Unit,
+    onLoadAdminDashboard: (adminToken: String, onComplete: (Result<AdminDashboardData>) -> Unit) -> Unit,
+    onAdminDeleteNovel: (adminToken: String, novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
+    onAdminDismissAlert: (adminToken: String, alertId: String, onComplete: (Result<Unit>) -> Unit) -> Unit
 ) {
     val colors = MiraxTheme.colors
     val settings = db.settings
@@ -128,6 +142,8 @@ fun OnlinePublishingScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var readingNovel by remember { mutableStateOf<OnlineNovel?>(null) }
     var publishingNovel by remember { mutableStateOf<Novel?>(null) }
+    var viewingAuthor by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var activeAdminToken by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         onRefresh()
@@ -141,7 +157,7 @@ fun OnlinePublishingScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Editorial Top Bar
+            // Editorial Top Bar (Clean — no technical server test UI exposed!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -164,47 +180,38 @@ fun OnlinePublishingScreen(
                     }
                     Column {
                         Text(
-                            text = "النشر الأونلاين",
+                            text = "مكتبة ميراكس الأونلاين",
                             style = MaterialTheme.typography.titleLarge,
                             color = colors.inkPrimary
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (errorMessage == null) colors.sage else colors.danger)
-                            )
-                            Text(
-                                text = if (isSignedIn) {
-                                    "سيرفر ميراكس · ${settings.onlinePenName.ifBlank { settings.onlineUserEmail }}"
-                                } else {
-                                    "سيرفر ميراكس متصل · تصفّح كزائر"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = if (isSignedIn) {
+                                val lv = onlineProfile?.level ?: 1
+                                val rk = onlineProfile?.rank ?: "قارئ مبتدئ"
+                                "${settings.onlinePenName.ifBlank { "كاتب" }} · المستوى $lv ($rk)"
+                            } else {
+                                "اقرأ وانشر رواياتك واجمع النقاط"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSignedIn) colors.ribbon else colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
                 IconButton(onClick = onRefresh, enabled = !isLoading) {
                     Icon(
                         Icons.Outlined.Refresh,
-                        contentDescription = "تحديث المكتبة الأونلاين",
+                        contentDescription = "تحديث المكتبة",
                         tint = colors.inkPrimary,
                         modifier = Modifier.size(MiraxIconSize.Md)
                     )
                 }
             }
 
-            // 3-Segment Section Switcher (Discover / My Publications / Account)
-            val tabs = listOf("اكتشف", "منشوراتي", "حسابي")
+            // 3-Segment Section Switcher (Discover / My Publications / My Profile)
+            val tabs = listOf("اكتشف", "منشوراتي", "ملفي")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -248,7 +255,8 @@ fun OnlinePublishingScreen(
                     errorMessage = errorMessage,
                     onGoToPublish = { selectedTab = 1 },
                     onRefresh = onRefresh,
-                    onOpenNovel = { readingNovel = it }
+                    onOpenNovel = { readingNovel = it },
+                    onOpenAuthor = { id, name -> viewingAuthor = id to name }
                 )
 
                 1 -> MyPublicationsTab(
@@ -259,14 +267,31 @@ fun OnlinePublishingScreen(
                     onUnpublish = onUnpublishNovel
                 )
 
-                else -> AccountAndCloudTab(
-                    settings = settings,
-                    isSignedIn = isSignedIn,
-                    onCheckServerHealth = onCheckServerHealth,
-                    onSignUp = onSignUp,
-                    onSignIn = onSignIn,
-                    onSignOut = onSignOut
-                )
+                else -> {
+                    if (isSignedIn) {
+                        OnlineProfilePanel(
+                            profile = onlineProfile,
+                            fallbackPenName = settings.onlinePenName.ifBlank { "كاتب ميراكس" },
+                            onImportAvatar = onImportAvatar,
+                            onUpdateProfile = onUpdateProfile,
+                            onSignOut = onSignOut,
+                            onOpenNovel = { readingNovel = it }
+                        )
+                    } else {
+                        AuthAndHiddenAdminTab(
+                            defaultEmail = settings.onlineUserEmail,
+                            defaultPenName = settings.onlinePenName,
+                            onSignUp = onSignUp,
+                            onSignIn = onSignIn,
+                            onAdminLogin = { passcode, onDone ->
+                                onAdminLogin(passcode) { res ->
+                                    res.onSuccess { token -> activeAdminToken = token }
+                                    onDone(res)
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -278,6 +303,7 @@ fun OnlinePublishingScreen(
             onLoadDetails = onLoadDetails,
             onPostComment = onPostComment,
             onLike = onLikeNovel,
+            onReport = onReportNovel,
             onDismiss = { readingNovel = null }
         )
     }
@@ -291,6 +317,233 @@ fun OnlinePublishingScreen(
             onDismiss = { publishingNovel = null }
         )
     }
+
+    viewingAuthor?.let { (authorId, authorName) ->
+        AuthorPublicProfileDialog(
+            authorId = authorId,
+            authorNameFallback = authorName,
+            onLoadProfile = onLoadPublicProfile,
+            onOpenNovel = { readingNovel = it },
+            onDismiss = { viewingAuthor = null }
+        )
+    }
+
+    activeAdminToken?.let { token ->
+        AdminModerationDialog(
+            adminToken = token,
+            onLoadDashboard = onLoadAdminDashboard,
+            onDeleteNovel = onAdminDeleteNovel,
+            onDismissAlert = onAdminDismissAlert,
+            onDismiss = { activeAdminToken = null }
+        )
+    }
+}
+
+@Composable
+private fun AuthAndHiddenAdminTab(
+    defaultEmail: String,
+    defaultPenName: String,
+    onSignUp: (String, String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
+    onSignIn: (String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
+    onAdminLogin: (String, (Result<String>) -> Unit) -> Unit
+) {
+    val colors = MiraxTheme.colors
+    var isSignUpMode by remember { mutableStateOf(true) }
+    var email by remember { mutableStateOf(defaultEmail) }
+    var password by remember { mutableStateOf("") }
+    var penName by remember { mutableStateOf(defaultPenName) }
+    var authBusy by remember { mutableStateOf(false) }
+    var authMsg by remember { mutableStateOf<String?>(null) }
+    var authErr by remember { mutableStateOf(false) }
+
+    // Hidden Moderator Trigger: activates ONLY when the email ends with "ادمن" or "admin"
+    val trimmedEmail = email.trim()
+    val isHiddenAdminTrigger = trimmedEmail.endsWith("ادمن") ||
+        trimmedEmail.endsWith("أدمن") ||
+        trimmedEmail.lowercase().endsWith("admin")
+    var adminPasscode by remember { mutableStateOf("") }
+    var adminBusy by remember { mutableStateOf(false) }
+    var adminErrMsg by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.hairline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.PersonOutline, null, tint = colors.ribbon, modifier = Modifier.size(MiraxIconSize.Md))
+                    Text(
+                        text = if (isSignUpMode) "إنشاء حساب كاتب وقارئ" else "تسجيل الدخول",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.inkPrimary
+                    )
+                }
+
+                Text(
+                    text = "احصل على +50 نقطة عند التسجيل، واجمع النقاط عند القراءة والنشر والإعجاب والتعليق لترتقي في رتب ميراكس.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
+                )
+
+                if (isSignUpMode) {
+                    OutlinedTextField(
+                        value = penName,
+                        onValueChange = { penName = it },
+                        label = { Text("اسم المستخدم / اسم القلم") },
+                        singleLine = true,
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        adminErrMsg = null
+                    },
+                    label = { Text("البريد الإلكتروني") },
+                    singleLine = true,
+                    colors = editorialTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (isHiddenAdminTrigger) {
+                    // Hidden Moderator Passcode Field (invisible to normal users!)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.canvas,
+                        border = BorderStroke(1.dp, colors.ribbon.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.Shield, null, tint = colors.ribbon, modifier = Modifier.size(18.dp))
+                                Text("بوابة المشرفين الخاصة", style = MaterialTheme.typography.labelLarge, color = colors.ribbon)
+                            }
+                            OutlinedTextField(
+                                value = adminPasscode,
+                                onValueChange = { adminPasscode = it },
+                                label = { Text("كلمة سر المشرفين") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                colors = editorialTextFieldColors(),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (adminErrMsg != null) {
+                                StatusStrip(text = adminErrMsg!!, isError = true)
+                            }
+                            Button(
+                                onClick = {
+                                    adminBusy = true
+                                    adminErrMsg = null
+                                    onAdminLogin(adminPasscode) { res ->
+                                        adminBusy = false
+                                        res.onFailure { err ->
+                                            adminErrMsg = err.message ?: "كلمة السر غير صحيحة."
+                                        }.onSuccess {
+                                            adminPasscode = ""
+                                        }
+                                    }
+                                },
+                                enabled = adminPasscode.isNotBlank() && !adminBusy,
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth().height(46.dp)
+                            ) {
+                                if (adminBusy) {
+                                    CircularProgressIndicator(color = colors.onRibbon, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                                } else {
+                                    Text("دخول لوحة المشرفين", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("كلمة المرور (6 أحرف فأكثر)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (authMsg != null) {
+                        StatusStrip(text = authMsg!!, isError = authErr)
+                    }
+
+                    Button(
+                        onClick = {
+                            authBusy = true
+                            authMsg = null
+                            if (isSignUpMode) {
+                                onSignUp(email, password, penName) { res ->
+                                    authBusy = false
+                                    res.onSuccess {
+                                        authErr = false
+                                        authMsg = "تم إنشاء حسابك بنجاح (+50 نقطة ترحيبية)!"
+                                    }.onFailure { err ->
+                                        authErr = true
+                                        authMsg = err.message ?: "تعذّر إنشاء الحساب."
+                                    }
+                                }
+                            } else {
+                                onSignIn(email, password) { res ->
+                                    authBusy = false
+                                    res.onSuccess {
+                                        authErr = false
+                                        authMsg = "تم تسجيل الدخول بنجاح."
+                                    }.onFailure { err ->
+                                        authErr = true
+                                        authMsg = err.message ?: "تعذّر تسجيل الدخول."
+                                    }
+                                }
+                            }
+                        },
+                        enabled = email.isNotBlank() && password.length >= 6 && !authBusy && (!isSignUpMode || penName.trim().length >= 2),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        if (authBusy) {
+                            CircularProgressIndicator(color = colors.onRibbon, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        } else {
+                            Text(if (isSignUpMode) "إنشاء حساب مجاني" else "تسجيل الدخول", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+
+                    TextButton(
+                        onClick = {
+                            isSignUpMode = !isSignUpMode
+                            authMsg = null
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(
+                            text = if (isSignUpMode) "لديك حساب بالفعل؟ سجّل الدخول" else "مستخدم جديد؟ أنشئ حساباً مجانياً",
+                            color = colors.cobalt
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -300,7 +553,8 @@ private fun DiscoverOnlineTab(
     errorMessage: String?,
     onGoToPublish: () -> Unit,
     onRefresh: () -> Unit,
-    onOpenNovel: (OnlineNovel) -> Unit
+    onOpenNovel: (OnlineNovel) -> Unit,
+    onOpenAuthor: (authorId: String, authorName: String) -> Unit
 ) {
     val colors = MiraxTheme.colors
     var query by remember { mutableStateOf("") }
@@ -395,7 +649,7 @@ private fun DiscoverOnlineTab(
                     )
                     Text(
                         text = if (onlineNovels.isEmpty()) {
-                            "السيرفر متصل وجاهز! انشر روايتك الأولى الآن من تبويب «منشوراتي» لتظهر هنا لكل قرّاء التطبيق."
+                            "انشر روايتك الأولى الآن من تبويب «منشوراتي» لتربح +100 نقطة وتظهر هنا لكل قرّاء التطبيق."
                         } else {
                             "جرّب تغيير التصنيف أو كلمة البحث."
                         },
@@ -418,7 +672,13 @@ private fun DiscoverOnlineTab(
             }
         } else {
             items(filtered, key = { it.id }) { novel ->
-                OnlineNovelListCard(novel = novel, onClick = { onOpenNovel(novel) })
+                OnlineNovelListCard(
+                    novel = novel,
+                    onClick = { onOpenNovel(novel) },
+                    onOpenAuthor = {
+                        if (novel.authorId.isNotBlank()) onOpenAuthor(novel.authorId, novel.authorName)
+                    }
+                )
             }
         }
     }
@@ -427,7 +687,8 @@ private fun DiscoverOnlineTab(
 @Composable
 private fun OnlineNovelListCard(
     novel: OnlineNovel,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onOpenAuthor: () -> Unit
 ) {
     val colors = MiraxTheme.colors
     Surface(
@@ -488,7 +749,8 @@ private fun OnlineNovelListCard(
                 Text(
                     text = "بقلم ${novel.authorName}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkSecondary
+                    color = colors.cobalt,
+                    modifier = Modifier.clickable(onClick = onOpenAuthor)
                 )
                 if (novel.synopsis.isNotBlank()) {
                     Text(
@@ -548,7 +810,7 @@ private fun MyPublicationsTab(
                 color = colors.inkPrimary
             )
             Text(
-                text = "سجّل دخولك أو أنشئ حساباً باسم قلمك (Pen Name) لتنشر رواياتك وفصولك مباشرة على سيرفر ميراكس السحابي مع حفظ حقوق التعديل والحذف لك وحدك.",
+                text = "سجّل دخولك أو أنشئ حساباً باسم قلمك لتنشر رواياتك وفصولك مباشرة وتربح +100 نقطة على كل رواية منشورة.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.inkSecondary
             )
@@ -562,7 +824,7 @@ private fun MyPublicationsTab(
             ) {
                 Icon(Icons.Outlined.PersonOutline, null, modifier = Modifier.size(MiraxIconSize.Md))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("الانتقال إلى حسابي", style = MaterialTheme.typography.labelLarge)
+                Text("الانتقال إلى ملفي", style = MaterialTheme.typography.labelLarge)
             }
         }
         return
@@ -702,205 +964,6 @@ private fun MyPublicationsTab(
 }
 
 @Composable
-private fun AccountAndCloudTab(
-    settings: com.medad.writersstudio.data.StudioSettings,
-    isSignedIn: Boolean,
-    onCheckServerHealth: ((Result<Int>) -> Unit) -> Unit,
-    onSignUp: (String, String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
-    onSignIn: (String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
-    onSignOut: () -> Unit
-) {
-    val colors = MiraxTheme.colors
-    var isSignUpMode by remember { mutableStateOf(true) }
-    var email by remember { mutableStateOf(settings.onlineUserEmail) }
-    var password by remember { mutableStateOf("") }
-    var penName by remember { mutableStateOf(settings.onlinePenName) }
-    var authBusy by remember { mutableStateOf(false) }
-    var authMsg by remember { mutableStateOf<String?>(null) }
-    var authErr by remember { mutableStateOf(false) }
-
-    var healthBusy by remember { mutableStateOf(false) }
-    var healthMsg by remember { mutableStateOf<String?>(null) }
-    var healthErr by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // 1. Author Account Card
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.hairline),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.PersonOutline, null, tint = colors.ribbon, modifier = Modifier.size(MiraxIconSize.Md))
-                    Text("حساب الكاتب والقارئ", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
-                }
-
-                if (isSignedIn) {
-                    Text("اسم القلم: ${settings.onlinePenName.ifBlank { "كاتب ميراكس" }}", style = MaterialTheme.typography.bodyLarge, color = colors.inkPrimary)
-                    Text(settings.onlineUserEmail, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
-                    OutlinedButton(
-                        onClick = onSignOut,
-                        border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.6f)),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(46.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("تسجيل الخروج", color = colors.danger)
-                    }
-                } else {
-                    if (isSignUpMode) {
-                        OutlinedTextField(
-                            value = penName,
-                            onValueChange = { penName = it },
-                            label = { Text("اسم القلم (يظهر للقراء)") },
-                            singleLine = true,
-                            colors = editorialTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("البريد الإلكتروني") },
-                        singleLine = true,
-                        colors = editorialTextFieldColors(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("كلمة المرور (6 أحرف فأكثر)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        colors = editorialTextFieldColors(),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (authMsg != null) {
-                        StatusStrip(text = authMsg!!, isError = authErr)
-                    }
-
-                    Button(
-                        onClick = {
-                            authBusy = true
-                            authMsg = null
-                            if (isSignUpMode) {
-                                onSignUp(email, password, penName) { res ->
-                                    authBusy = false
-                                    res.onSuccess {
-                                        authErr = false
-                                        authMsg = "تم إنشاء حسابك وتسجيل الدخول بنجاح! يمكنك الآن نشر رواياتك."
-                                    }.onFailure { err ->
-                                        authErr = true
-                                        authMsg = err.message ?: "تعذّر إنشاء الحساب."
-                                    }
-                                }
-                            } else {
-                                onSignIn(email, password) { res ->
-                                    authBusy = false
-                                    res.onSuccess {
-                                        authErr = false
-                                        authMsg = "تم تسجيل الدخول بنجاح."
-                                    }.onFailure { err ->
-                                        authErr = true
-                                        authMsg = err.message ?: "تعذّر تسجيل الدخول."
-                                    }
-                                }
-                            }
-                        },
-                        enabled = email.isNotBlank() && password.length >= 6 && !authBusy,
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        if (authBusy) {
-                            CircularProgressIndicator(color = colors.onRibbon, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        } else {
-                            Text(if (isSignUpMode) "إنشاء حساب مجاني" else "تسجيل الدخول", style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-
-                    TextButton(
-                        onClick = {
-                            isSignUpMode = !isSignUpMode
-                            authMsg = null
-                        },
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    ) {
-                        Text(
-                            text = if (isSignUpMode) "لديك حساب بالفعل؟ سجّل الدخول" else "مستخدم جديد؟ أنشئ حساباً مجانياً",
-                            color = colors.cobalt
-                        )
-                    }
-                }
-            }
-        }
-
-        // 2. Live Mirax Cloud Server Status Card
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.hairline),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Dns, null, tint = colors.sage, modifier = Modifier.size(MiraxIconSize.Md))
-                    Text("سيرفر ميراكس السحابي", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
-                }
-                Text(
-                    text = "التطبيق مربوط تلقائياً بسيرفر ميراكس السحابي المجاني — لا تحتاج لإدخال أي مفاتيح أو إعدادات يدوية.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary
-                )
-                if (healthMsg != null) {
-                    StatusStrip(text = healthMsg!!, isError = healthErr)
-                }
-                OutlinedButton(
-                    onClick = {
-                        healthBusy = true
-                        healthMsg = null
-                        onCheckServerHealth { res ->
-                            healthBusy = false
-                            res.onSuccess { count ->
-                                healthErr = false
-                                healthMsg = "السيرفر متصل ويعمل بكفاءة الآن ($count روايات منشورة)."
-                            }.onFailure { err ->
-                                healthErr = true
-                                healthMsg = err.message ?: "تعذّر الوصول للسيرفر."
-                            }
-                        }
-                    },
-                    enabled = !healthBusy,
-                    border = BorderStroke(1.dp, colors.hairline),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(46.dp)
-                ) {
-                    if (healthBusy) {
-                        CircularProgressIndicator(color = colors.ribbon, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    } else {
-                        Text("اختبار الاتصال بالسيرفر الآن", color = colors.inkPrimary)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun PublishNovelDialog(
     novel: Novel,
     onPublish: (selectedChapterIds: Set<String>, includeCover: Boolean, onDone: (Result<Unit>) -> Unit) -> Unit,
@@ -1015,7 +1078,7 @@ private fun PublishNovelDialog(
                                 busy = false
                                 res.onSuccess {
                                     isErr = false
-                                    message = "تم نشر الرواية بنجاح! أصبحت متاحة الآن للقرّاء في تبويب «اكتشف»."
+                                    message = "تم نشر الرواية بنجاح! أُضيفت النقاط إلى رصيدك في ملفك الشخصي."
                                 }.onFailure { err ->
                                     isErr = true
                                     message = err.message ?: "تعذّر نشر الرواية."
@@ -1046,6 +1109,7 @@ private fun OnlineNovelReaderDialog(
     onLoadDetails: (novelId: String, onResult: (Result<OnlineNovelDetails>) -> Unit) -> Unit,
     onPostComment: (novelId: String, body: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onLike: (novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
+    onReport: (novelId: String, reason: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = MiraxTheme.colors
@@ -1058,6 +1122,9 @@ private fun OnlineNovelReaderDialog(
     var likesCount by remember(novel.likesCount) { mutableIntStateOf(novel.likesCount) }
     var commentText by remember { mutableStateOf("") }
     var sendingComment by remember { mutableStateOf(false) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    var reportReason by remember { mutableStateOf("اشتباه سرقة أدبية أو نسخ من عمل آخر") }
+    var reportSent by remember { mutableStateOf(false) }
 
     fun reload() {
         loading = true
@@ -1103,6 +1170,9 @@ private fun OnlineNovelReaderDialog(
                         IconButton(onClick = { fontSizeSp = (fontSizeSp + 2f).coerceAtMost(28f) }) {
                             Icon(Icons.Outlined.TextIncrease, contentDescription = "تكبير الخط", tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm))
                         }
+                        IconButton(onClick = { showReportDialog = true }) {
+                            Icon(Icons.Outlined.Flag, contentDescription = "إبلاغ عن سرقة أدبية", tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Sm))
+                        }
                     }
                 }
                 HorizontalDivider(color = colors.hairline)
@@ -1119,6 +1189,10 @@ private fun OnlineNovelReaderDialog(
                             .padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        if (reportSent) {
+                            StatusStrip(text = "تم إرسال بلاغك للمشرفين للمراجعة الفورية.", isError = false)
+                        }
+
                         if (chapters.isNotEmpty()) {
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1192,7 +1266,7 @@ private fun OnlineNovelReaderDialog(
                                 OutlinedTextField(
                                     value = commentText,
                                     onValueChange = { commentText = it },
-                                    placeholder = { Text("اكتب رأيك في الرواية...", color = colors.inkSecondary) },
+                                    placeholder = { Text("اكتب رأيك في الرواية (+10 نقاط)...", color = colors.inkSecondary) },
                                     colors = editorialTextFieldColors(),
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.weight(1f)
@@ -1218,7 +1292,7 @@ private fun OnlineNovelReaderDialog(
                             }
                         } else {
                             Text(
-                                text = "سجّل الدخول من تبويب «حسابي» لإضافة تعليقك.",
+                                text = "سجّل الدخول من تبويب «ملفي» لكسب النقاط وإضافة تعليقك.",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkSecondary
                             )
@@ -1243,6 +1317,36 @@ private fun OnlineNovelReaderDialog(
                 }
             }
         }
+    }
+
+    if (showReportDialog) {
+        AlertDialog(
+            onDismissRequest = { showReportDialog = false },
+            containerColor = colors.surfaceElevated,
+            title = { Text("الإبلاغ عن عمل مسروق أو مخالف", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary) },
+            text = {
+                OutlinedTextField(
+                    value = reportReason,
+                    onValueChange = { reportReason = it },
+                    label = { Text("سبب البلاغ") },
+                    minLines = 2,
+                    colors = editorialTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showReportDialog = false
+                    onReport(novel.id, reportReason) {
+                        reportSent = true
+                    }
+                }) { Text("إرسال البلاغ", color = colors.danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReportDialog = false }) { Text("إلغاء", color = colors.inkSecondary) }
+            }
+        )
     }
 }
 

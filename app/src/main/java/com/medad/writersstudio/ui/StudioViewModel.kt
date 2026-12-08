@@ -12,12 +12,14 @@ import com.medad.writersstudio.data.CharacterCard
 import com.medad.writersstudio.data.CharacterChemistry
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.PlotNote
+import com.medad.writersstudio.data.AdminDashboardData
 import com.medad.writersstudio.data.OnlineAuthResult
 import com.medad.writersstudio.data.OnlineChapter
 import com.medad.writersstudio.data.OnlineComment
 import com.medad.writersstudio.data.OnlineNovel
 import com.medad.writersstudio.data.OnlineNovelDetails
 import com.medad.writersstudio.data.OnlinePublishingClient
+import com.medad.writersstudio.data.OnlineUserProfile
 import com.medad.writersstudio.data.StudioDatabase
 import com.medad.writersstudio.data.StudioRepository
 import com.medad.writersstudio.data.StudioSettings
@@ -43,6 +45,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _onlineNovels = MutableStateFlow<List<OnlineNovel>>(emptyList())
     val onlineNovels: StateFlow<List<OnlineNovel>> = _onlineNovels.asStateFlow()
+
+    private val _onlineProfile = MutableStateFlow<OnlineUserProfile?>(null)
+    val onlineProfile: StateFlow<OnlineUserProfile?> = _onlineProfile.asStateFlow()
 
     private val _onlineLoading = MutableStateFlow(false)
     val onlineLoading: StateFlow<Boolean> = _onlineLoading.asStateFlow()
@@ -651,11 +656,38 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // ── Online Publishing & Community Reader (Live Mirax Studio Cloud) ──────
+    // ── Online Publishing, Profiles, XP & Hidden Moderation ─────────────────
 
-    fun checkOnlineServerHealth(onComplete: (Result<Int>) -> Unit) {
+    fun refreshMyOnlineProfile() {
+        val s = _db.value.settings
+        if (s.onlineUserId.isBlank()) {
+            _onlineProfile.value = null
+            return
+        }
         viewModelScope.launch {
-            onComplete(onlineClient.checkHealth())
+            onlineClient.fetchProfile(s.onlineUserId, s.onlineAccessToken).onSuccess { prof ->
+                _onlineProfile.value = prof
+            }
+        }
+    }
+
+    fun loadPublicProfile(userId: String, onComplete: (Result<OnlineUserProfile>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(onlineClient.fetchProfile(userId))
+        }
+    }
+
+    fun updateMyOnlineProfile(
+        bio: String? = null,
+        avatarPath: String? = null,
+        clearAvatar: Boolean = false,
+        onComplete: (Result<OnlineUserProfile>) -> Unit
+    ) {
+        val token = _db.value.settings.onlineAccessToken
+        viewModelScope.launch {
+            val res = onlineClient.updateProfile(token, bio, avatarPath, clearAvatar)
+            res.onSuccess { _onlineProfile.value = it }
+            onComplete(res)
         }
     }
 
@@ -671,6 +703,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         onlinePenName = auth.penName
                     )
                 }
+                refreshMyOnlineProfile()
             }
             onComplete(res)
         }
@@ -688,12 +721,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         onlinePenName = auth.penName
                     )
                 }
+                refreshMyOnlineProfile()
             }
             onComplete(res)
         }
     }
 
     fun signOutOnline() {
+        _onlineProfile.value = null
         updateSettings {
             it.copy(
                 onlineAccessToken = "",
@@ -713,9 +748,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             res.onSuccess { list ->
                 _onlineNovels.value = list
             }.onFailure { err ->
-                _onlineError.value = err.message ?: "تعذّر الاتصال بسيرفر ميراكس السحابي."
+                _onlineError.value = err.message ?: "تعذّر الاتصال بالمكتبة الأونلاين."
             }
         }
+        refreshMyOnlineProfile()
     }
 
     fun publishNovelOnline(
@@ -768,8 +804,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         novelId: String,
         onResult: (Result<OnlineNovelDetails>) -> Unit
     ) {
+        val token = _db.value.settings.onlineAccessToken.takeIf { it.isNotBlank() }
         viewModelScope.launch {
-            onResult(onlineClient.fetchNovelDetails(novelId))
+            val res = onlineClient.fetchNovelDetails(novelId, token)
+            if (res.isSuccess && token != null) {
+                refreshMyOnlineProfile()
+            }
+            onResult(res)
         }
     }
 
@@ -782,21 +823,56 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 authorName = s.onlinePenName.ifBlank { s.onlineUserEmail.substringBefore("@") },
                 commentBody = body
             )
+            if (res.isSuccess) refreshMyOnlineProfile()
             onComplete(res)
         }
     }
 
     fun likeOnlineNovel(novelId: String, onComplete: (Result<Unit>) -> Unit) {
+        val token = _db.value.settings.onlineAccessToken.takeIf { it.isNotBlank() }
         viewModelScope.launch {
-            val res = onlineClient.likeNovel(novelId)
+            val res = onlineClient.likeNovel(novelId, token)
             res.onSuccess { newCount ->
                 _onlineNovels.value = _onlineNovels.value.map {
                     if (it.id == novelId) it.copy(likesCount = newCount) else it
                 }
+                if (token != null) refreshMyOnlineProfile()
                 onComplete(Result.success(Unit))
             }.onFailure { err ->
                 onComplete(Result.failure(err))
             }
+        }
+    }
+
+    fun reportOnlineNovel(novelId: String, reason: String, onComplete: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(onlineClient.reportPlagiarism(novelId, reason))
+        }
+    }
+
+    fun adminLogin(passcode: String, onComplete: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(onlineClient.adminLogin(passcode))
+        }
+    }
+
+    fun loadAdminDashboard(adminToken: String, onComplete: (Result<AdminDashboardData>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(onlineClient.fetchAdminDashboard(adminToken))
+        }
+    }
+
+    fun adminDeleteNovel(adminToken: String, novelId: String, onComplete: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = onlineClient.adminDeleteNovel(adminToken, novelId)
+            if (res.isSuccess) refreshOnlineNovels()
+            onComplete(res)
+        }
+    }
+
+    fun adminDismissAlert(adminToken: String, alertId: String, onComplete: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            onComplete(onlineClient.adminDismissAlert(adminToken, alertId))
         }
     }
 

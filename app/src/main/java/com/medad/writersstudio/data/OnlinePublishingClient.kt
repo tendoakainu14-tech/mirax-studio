@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -26,7 +27,11 @@ data class OnlineAuthResult(
     val accessToken: String,
     val userId: String,
     val email: String,
-    val penName: String
+    val penName: String,
+    val points: Int = 0,
+    val level: Int = 1,
+    val rank: String = "قارئ مبتدئ",
+    val createdAt: String = ""
 )
 
 @Serializable
@@ -46,6 +51,7 @@ data class OnlineNovel(
     @SerialName("total_words") val totalWords: Int = 0,
     @SerialName("views_count") val viewsCount: Int = 0,
     @SerialName("likes_count") val likesCount: Int = 0,
+    @SerialName("flagged_plagiarism") val flaggedPlagiarism: Boolean = false,
     @SerialName("updated_at") val updatedAt: String = ""
 )
 
@@ -71,14 +77,56 @@ data class OnlineComment(
     @SerialName("created_at") val createdAt: String = ""
 )
 
+@Serializable
+data class OnlineUserProfile(
+    val id: String = "",
+    val penName: String = "كاتب ميراكس",
+    val bio: String = "",
+    val avatarUrl: String? = null,
+    val points: Int = 0,
+    val level: Int = 1,
+    val rank: String = "قارئ مبتدئ",
+    val nextLevelPoints: Int = 100,
+    val createdAt: String = "",
+    val totalViews: Int = 0,
+    val totalLikes: Int = 0,
+    val publishedCount: Int = 0,
+    val publishedNovels: List<OnlineNovel> = emptyList()
+)
+
+@Serializable
+data class PlagiarismAlert(
+    val id: String = "",
+    val type: String = "auto_tracker",
+    val suspectNovelId: String = "",
+    val suspectTitle: String = "",
+    val suspectAuthor: String = "",
+    val originalNovelId: String = "",
+    val originalTitle: String = "",
+    val originalAuthor: String = "",
+    val similarity: Int = 0,
+    val reason: String = "",
+    val createdAt: String = ""
+)
+
+data class AdminDashboardData(
+    val usersCount: Int,
+    val novelsCount: Int,
+    val alertsCount: Int,
+    val totalViews: Int,
+    val novels: List<OnlineNovel>,
+    val alerts: List<PlagiarismAlert>
+)
+
 data class OnlineNovelDetails(
     val chapters: List<OnlineChapter>,
     val comments: List<OnlineComment>
 )
 
 /**
- * Live Production Client for Mirax Studio Cloud (https://mirax-studio-cloud.vercel.app).
- * Zero manual setup — works immediately for every author and reader out of the box.
+ * Hardened Live Client for Mirax Studio Cloud (https://mirax-studio-cloud.vercel.app).
+ * Enforces HTTPS-only, never embeds admin secrets or server credentials, and supports
+ * Points/Levels/Ranks, User Profiles, Plagiarism Reporting, and Server-Verified Moderation.
  */
 class OnlinePublishingClient(
     private val baseUrl: String = MIRAX_CLOUD_BASE_URL
@@ -87,15 +135,6 @@ class OnlinePublishingClient(
         ignoreUnknownKeys = true
         encodeDefaults = true
         explicitNulls = false
-    }
-
-    suspend fun checkHealth(): Result<Int> = withContext(Dispatchers.IO) {
-        runCatching {
-            val (code, body) = request("GET", "$baseUrl/api/health")
-            if (code !in 200..299) error(parseError(body, "تعذّر الوصول لسيرفر ميراكس السحابي ($code)."))
-            val obj = json.parseToJsonElement(body).jsonObject
-            obj["novelsCount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
-        }
     }
 
     suspend fun signUp(email: String, password: String, penName: String): Result<OnlineAuthResult> =
@@ -127,6 +166,42 @@ class OnlinePublishingClient(
             }
         }
 
+    suspend fun fetchProfile(userId: String, accessToken: String? = null): Result<OnlineUserProfile> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val encoded = URLEncoder.encode(userId, "UTF-8")
+                val (code, body) = request("GET", "$baseUrl/api/profile?id=$encoded", bearerToken = accessToken)
+                if (code !in 200..299) error(parseError(body, "تعذّر تحميل الملف الشخصي ($code)."))
+                json.decodeFromString<OnlineUserProfile>(body)
+            }
+        }
+
+    suspend fun updateProfile(
+        accessToken: String,
+        bio: String? = null,
+        avatarPath: String? = null,
+        clearAvatar: Boolean = false
+    ): Result<OnlineUserProfile> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(accessToken.isNotBlank()) { "يرجى تسجيل الدخول أولاً." }
+            var avatarBase64: String? = null
+            if (!avatarPath.isNullOrBlank()) {
+                val file = File(avatarPath)
+                if (file.exists() && file.length() in 1..(2 * 1024 * 1024)) {
+                    avatarBase64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+                }
+            }
+            val payload = buildJsonObject {
+                if (bio != null) put("bio", bio.trim())
+                if (avatarBase64 != null) put("avatarBase64", avatarBase64)
+                if (clearAvatar) put("clearAvatar", true)
+            }.toString()
+            val (code, body) = request("POST", "$baseUrl/api/profile", bearerToken = accessToken, body = payload)
+            if (code !in 200..299) error(parseError(body, "تعذّر تحديث الملف الشخصي ($code)."))
+            json.decodeFromString<OnlineUserProfile>(body)
+        }
+    }
+
     suspend fun fetchPublishedNovels(): Result<List<OnlineNovel>> = withContext(Dispatchers.IO) {
         runCatching {
             val (code, body) = request("GET", "$baseUrl/api/novels")
@@ -135,21 +210,22 @@ class OnlinePublishingClient(
         }
     }
 
-    suspend fun fetchNovelDetails(novelId: String): Result<OnlineNovelDetails> = withContext(Dispatchers.IO) {
-        runCatching {
-            val encoded = URLEncoder.encode(novelId, "UTF-8")
-            val (code, body) = request("GET", "$baseUrl/api/novel?id=$encoded")
-            if (code !in 200..299) error(parseError(body, "تعذّر تحميل فصول الرواية ($code)."))
-            val root = json.parseToJsonElement(body).jsonObject
-            val chapters = root["chapters"]?.jsonArray?.let {
-                json.decodeFromString<List<OnlineChapter>>(it.toString())
-            } ?: emptyList()
-            val comments = root["comments"]?.jsonArray?.let {
-                json.decodeFromString<List<OnlineComment>>(it.toString())
-            } ?: emptyList()
-            OnlineNovelDetails(chapters = chapters, comments = comments)
+    suspend fun fetchNovelDetails(novelId: String, accessToken: String? = null): Result<OnlineNovelDetails> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val encoded = URLEncoder.encode(novelId, "UTF-8")
+                val (code, body) = request("GET", "$baseUrl/api/novel?id=$encoded", bearerToken = accessToken)
+                if (code !in 200..299) error(parseError(body, "تعذّر تحميل فصول الرواية ($code)."))
+                val root = json.parseToJsonElement(body).jsonObject
+                val chapters = root["chapters"]?.jsonArray?.let {
+                    json.decodeFromString<List<OnlineChapter>>(it.toString())
+                } ?: emptyList()
+                val comments = root["comments"]?.jsonArray?.let {
+                    json.decodeFromString<List<OnlineComment>>(it.toString())
+                } ?: emptyList()
+                OnlineNovelDetails(chapters = chapters, comments = comments)
+            }
         }
-    }
 
     suspend fun publishNovel(
         accessToken: String,
@@ -202,12 +278,7 @@ class OnlinePublishingClient(
                 put("chapters", chaptersJson)
             }.toString()
 
-            val (code, body) = request(
-                method = "POST",
-                url = "$baseUrl/api/novels",
-                bearerToken = accessToken,
-                body = payload
-            )
+            val (code, body) = request("POST", "$baseUrl/api/novels", bearerToken = accessToken, body = payload)
             if (code !in 200..299) error(parseError(body, "تعذّر نشر الرواية ($code)."))
             val obj = json.parseToJsonElement(body).jsonObject
             obj["id"]?.jsonPrimitive?.contentOrNull ?: onlineNovelId
@@ -219,25 +290,21 @@ class OnlinePublishingClient(
             runCatching {
                 require(accessToken.isNotBlank()) { "يرجى تسجيل الدخول أولاً." }
                 val encoded = URLEncoder.encode(onlineNovelId, "UTF-8")
-                val (code, body) = request(
-                    method = "DELETE",
-                    url = "$baseUrl/api/novels?id=$encoded",
-                    bearerToken = accessToken
-                )
+                val (code, body) = request("DELETE", "$baseUrl/api/novels?id=$encoded", bearerToken = accessToken)
                 if (code !in 200..299) error(parseError(body, "تعذّر إلغاء نشر الرواية ($code)."))
             }
         }
 
-    suspend fun likeNovel(novelId: String): Result<Int> = withContext(Dispatchers.IO) {
+    suspend fun likeNovel(novelId: String, accessToken: String? = null): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val payload = buildJsonObject {
                 put("action", "like")
                 put("novelId", novelId)
             }.toString()
-            val (code, body) = request("POST", "$baseUrl/api/novel", body = payload)
+            val (code, body) = request("POST", "$baseUrl/api/novel", bearerToken = accessToken, body = payload)
             if (code !in 200..299) error(parseError(body, "تعذّر تسجيل الإعجاب ($code)."))
             val obj = json.parseToJsonElement(body).jsonObject
-            obj["likes_count"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 1
+            obj["likes_count"]?.jsonPrimitive?.intOrNull ?: 1
         }
     }
 
@@ -255,13 +322,80 @@ class OnlinePublishingClient(
                 put("authorName", authorName.ifBlank { "قارئ" })
                 put("body", commentBody.trim())
             }.toString()
-            val (code, body) = request(
-                method = "POST",
-                url = "$baseUrl/api/novel",
-                bearerToken = accessToken,
-                body = payload
-            )
+            val (code, body) = request("POST", "$baseUrl/api/novel", bearerToken = accessToken, body = payload)
             if (code !in 200..299) error(parseError(body, "تعذّر إرسال التعليق ($code)."))
+        }
+    }
+
+    suspend fun reportPlagiarism(novelId: String, reason: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = buildJsonObject {
+                put("action", "report")
+                put("novelId", novelId)
+                put("reason", reason.trim())
+            }.toString()
+            val (code, body) = request("POST", "$baseUrl/api/novel", body = payload)
+            if (code !in 200..299) error(parseError(body, "تعذّر إرسال البلاغ ($code)."))
+        }
+    }
+
+    // ── Hidden Moderator API (Verified strictly server-side) ────────────────
+
+    suspend fun adminLogin(passcode: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = buildJsonObject {
+                put("action", "login")
+                put("passcode", passcode)
+            }.toString()
+            val (code, body) = request("POST", "$baseUrl/api/admin", body = payload)
+            if (code !in 200..299) error(parseError(body, "كلمة سر المشرفين غير صحيحة ($code)."))
+            val obj = json.parseToJsonElement(body).jsonObject
+            obj["adminToken"]?.jsonPrimitive?.contentOrNull ?: error("تعذّر فتح لوحة المشرفين.")
+        }
+    }
+
+    suspend fun fetchAdminDashboard(adminToken: String): Result<AdminDashboardData> = withContext(Dispatchers.IO) {
+        runCatching {
+            val (code, body) = request("GET", "$baseUrl/api/admin", bearerToken = adminToken)
+            if (code !in 200..299) error(parseError(body, "تعذّر تحميل لوحة المشرفين ($code)."))
+            val root = json.parseToJsonElement(body).jsonObject
+            val stats = root["stats"]?.jsonObject
+            val novels = root["novels"]?.jsonArray?.let {
+                json.decodeFromString<List<OnlineNovel>>(it.toString())
+            } ?: emptyList()
+            val alerts = root["alerts"]?.jsonArray?.let {
+                json.decodeFromString<List<PlagiarismAlert>>(it.toString())
+            } ?: emptyList()
+            AdminDashboardData(
+                usersCount = stats?.get("usersCount")?.jsonPrimitive?.intOrNull ?: 0,
+                novelsCount = stats?.get("novelsCount")?.jsonPrimitive?.intOrNull ?: novels.size,
+                alertsCount = stats?.get("alertsCount")?.jsonPrimitive?.intOrNull ?: alerts.size,
+                totalViews = stats?.get("totalViews")?.jsonPrimitive?.intOrNull ?: 0,
+                novels = novels,
+                alerts = alerts
+            )
+        }
+    }
+
+    suspend fun adminDeleteNovel(adminToken: String, novelId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = buildJsonObject {
+                put("action", "delete_novel")
+                put("novelId", novelId)
+            }.toString()
+            val (code, body) = request("POST", "$baseUrl/api/admin", bearerToken = adminToken, body = payload)
+            if (code !in 200..299) error(parseError(body, "تعذّر حذف القصة ($code)."))
+        }
+    }
+
+    suspend fun adminDismissAlert(adminToken: String, alertId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = buildJsonObject {
+                put("action", "dismiss_alert")
+                put("alertId", alertId)
+            }.toString()
+            val (code, body) = request("POST", "$baseUrl/api/admin", bearerToken = adminToken, body = payload)
+            if (code !in 200..299) error(parseError(body, "تعذّر تجاهل التنبيه ($code)."))
         }
     }
 
@@ -273,7 +407,11 @@ class OnlinePublishingClient(
             accessToken = token,
             userId = obj["userId"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             email = obj["email"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-            penName = obj["penName"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            penName = obj["penName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            points = obj["points"]?.jsonPrimitive?.intOrNull ?: 0,
+            level = obj["level"]?.jsonPrimitive?.intOrNull ?: 1,
+            rank = obj["rank"]?.jsonPrimitive?.contentOrNull ?: "قارئ مبتدئ",
+            createdAt = obj["createdAt"]?.jsonPrimitive?.contentOrNull.orEmpty()
         )
     }
 

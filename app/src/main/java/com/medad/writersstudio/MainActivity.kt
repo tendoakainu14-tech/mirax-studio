@@ -173,18 +173,24 @@ fun MiraxStudioRoot(
 
             composable("online") {
                 val onlineNovels by viewModel.onlineNovels.collectAsStateWithLifecycle()
+                val onlineProfile by viewModel.onlineProfile.collectAsStateWithLifecycle()
                 val onlineLoading by viewModel.onlineLoading.collectAsStateWithLifecycle()
                 val onlineError by viewModel.onlineError.collectAsStateWithLifecycle()
 
                 OnlinePublishingScreen(
                     db = db,
                     onlineNovels = onlineNovels,
+                    onlineProfile = onlineProfile,
                     isLoading = onlineLoading,
                     errorMessage = onlineError,
                     onBack = { navController.popBackStack() },
                     onRefresh = { viewModel.refreshOnlineNovels() },
-                    onCheckServerHealth = { onComplete ->
-                        viewModel.checkOnlineServerHealth(onComplete)
+                    onImportAvatar = { uri -> viewModel.importMediaImage(uri, "profile_avatar") },
+                    onUpdateProfile = { bio, avatarPath, clearAvatar, onComplete ->
+                        viewModel.updateMyOnlineProfile(bio, avatarPath, clearAvatar, onComplete)
+                    },
+                    onLoadPublicProfile = { userId, onComplete ->
+                        viewModel.loadPublicProfile(userId, onComplete)
                     },
                     onSignUp = { email, password, penName, onComplete ->
                         viewModel.signUpOnline(email, password, penName, onComplete)
@@ -207,6 +213,21 @@ fun MiraxStudioRoot(
                     },
                     onLikeNovel = { novelId, onComplete ->
                         viewModel.likeOnlineNovel(novelId, onComplete)
+                    },
+                    onReportNovel = { novelId, reason, onComplete ->
+                        viewModel.reportOnlineNovel(novelId, reason, onComplete)
+                    },
+                    onAdminLogin = { passcode, onComplete ->
+                        viewModel.adminLogin(passcode, onComplete)
+                    },
+                    onLoadAdminDashboard = { adminToken, onComplete ->
+                        viewModel.loadAdminDashboard(adminToken, onComplete)
+                    },
+                    onAdminDeleteNovel = { adminToken, novelId, onComplete ->
+                        viewModel.adminDeleteNovel(adminToken, novelId, onComplete)
+                    },
+                    onAdminDismissAlert = { adminToken, alertId, onComplete ->
+                        viewModel.adminDismissAlert(adminToken, alertId, onComplete)
                     }
                 )
             }
