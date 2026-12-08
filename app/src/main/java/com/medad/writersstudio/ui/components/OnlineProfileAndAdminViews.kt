@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
@@ -73,6 +74,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
@@ -123,7 +126,14 @@ fun OnlineProfilePanel(
     onOpenAdminPanel: () -> Unit,
     onOpenLevelsSystem: () -> Unit,
     onImportAvatar: suspend (android.net.Uri) -> String?,
-    onUpdateProfile: (bio: String?, avatarPath: String?, clearAvatar: Boolean, onComplete: (Result<OnlineUserProfile>) -> Unit) -> Unit,
+    onUpdateProfile: (
+        bio: String?,
+        avatarPath: String?,
+        clearAvatar: Boolean,
+        bannerPath: String?,
+        clearBanner: Boolean,
+        onComplete: (Result<OnlineUserProfile>) -> Unit
+    ) -> Unit,
     onSignOut: () -> Unit,
     onOpenNovel: (OnlineNovel) -> Unit
 ) {
@@ -133,33 +143,70 @@ fun OnlineProfilePanel(
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var isErr by remember { mutableStateOf(false) }
+    // Pair(localImagePath, isBanner) -> opens interactive zoom/crop studio before uploading
+    var pendingCrop by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     val avatarPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                busy = true
                 msg = null
                 val localPath = onImportAvatar(uri)
                 if (localPath != null) {
-                    onUpdateProfile(null, localPath, false) { res ->
-                        busy = false
-                        res.onSuccess {
-                            isErr = false
-                            msg = "تم تحديث صورة الملف الشخصي بنجاح."
-                        }.onFailure { err ->
-                            isErr = true
-                            msg = err.message ?: "تعذّر رفع الصورة."
-                        }
-                    }
+                    pendingCrop = localPath to false
                 } else {
-                    busy = false
                     isErr = true
                     msg = "تعذّر قراءة الصورة المختارة."
                 }
             }
         }
+    }
+
+    val bannerPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                msg = null
+                val localPath = onImportAvatar(uri)
+                if (localPath != null) {
+                    pendingCrop = localPath to true
+                } else {
+                    isErr = true
+                    msg = "تعذّر قراءة صورة الخلفية المختارة."
+                }
+            }
+        }
+    }
+
+    pendingCrop?.let { (localPath, isBanner) ->
+        ProfileImageCropDialog(
+            sourceImagePath = localPath,
+            isBanner = isBanner,
+            onDismiss = { pendingCrop = null },
+            onCroppedReady = { croppedPath ->
+                pendingCrop = null
+                busy = true
+                msg = null
+                onUpdateProfile(
+                    null,
+                    if (!isBanner) croppedPath else null,
+                    false,
+                    if (isBanner) croppedPath else null,
+                    false
+                ) { res ->
+                    busy = false
+                    res.onSuccess {
+                        isErr = false
+                        msg = if (isBanner) "تم تحديث خلفية الملف الشخصي بنجاح." else "تم تحديث صورتك الشخصية بالمقاس الجديد."
+                    }.onFailure { err ->
+                        isErr = true
+                        msg = err.message ?: "تعذّر رفع الصورة."
+                    }
+                }
+            }
+        )
     }
 
     val points = profile?.points ?: 0
@@ -179,7 +226,7 @@ fun OnlineProfilePanel(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Heroic Full-Width Author Folio Banner
+        // 1. Heroic Full-Width Author Folio Banner (Custom Cover Background + Overlapping 108dp Portrait)
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = colors.surface,
@@ -187,131 +234,259 @@ fun OnlineProfilePanel(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Large 108dp Tappable Portrait with Camera Edit Badge
+                // Layered Banner + Overlapping Circular Avatar
                 Box(
                     modifier = Modifier
-                        .size(112.dp)
-                        .clickable(enabled = !busy) { avatarPicker.launch("image/*") },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .height(198.dp)
                 ) {
+                    // Full-bleed Profile Cover Background (146dp tall)
                     Box(
                         modifier = Modifier
-                            .size(108.dp)
-                            .clip(CircleShape)
-                            .background(colors.canvas)
-                            .border(2.5.dp, colors.ribbon, CircleShape),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(146.dp)
+                            .clickable(enabled = !busy) { bannerPicker.launch("image/*") }
+                            .background(
+                                Brush.linearGradient(
+                                    colors = if (colors.isDark) {
+                                        listOf(Color(0xFF281A18), Color(0xFF1A1918), Color(0xFF2D211B))
+                                    } else {
+                                        listOf(Color(0xFFEBE2D7), Color(0xFFDFD2C3), Color(0xFFE8D8C8))
+                                    }
+                                )
+                            )
                     ) {
-                        if (!profile?.avatarUrl.isNullOrBlank()) {
-                            key(profile?.avatarUrl) {
+                        if (!profile?.bannerUrl.isNullOrBlank()) {
+                            key(profile?.bannerUrl) {
                                 AsyncImage(
-                                    model = profile?.avatarUrl,
-                                    contentDescription = "تغيير صورة الملف الشخصي",
+                                    model = profile?.bannerUrl,
+                                    contentDescription = "خلفية الملف الشخصي",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
-                        } else {
-                            Icon(
-                                Icons.Outlined.PersonOutline,
-                                contentDescription = "إضافة صورة شخصية",
-                                tint = colors.ribbon,
-                                modifier = Modifier.size(44.dp)
-                            )
-                        }
-                        if (busy) {
+                            // Subtle editorial scrim for crisp contrast on action chips
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(colors.canvas.copy(alpha = 0.65f)),
-                                contentAlignment = Alignment.Center
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Black.copy(alpha = 0.25f),
+                                                Color.Transparent,
+                                                Color.Black.copy(alpha = 0.35f)
+                                            )
+                                        )
+                                    )
+                            )
+                        }
+
+                        // Top-End Banner Controls ("إضافة / تغيير الخلفية" + optional Remove)
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!profile?.bannerUrl.isNullOrBlank()) {
+                                Surface(
+                                    onClick = {
+                                        if (!busy) {
+                                            busy = true
+                                            msg = null
+                                            onUpdateProfile(null, null, false, null, true) { res ->
+                                                busy = false
+                                                res.onSuccess {
+                                                    isErr = false
+                                                    msg = "تمت إزالة الخلفية."
+                                                }.onFailure { err ->
+                                                    isErr = true
+                                                    msg = err.message ?: "تعذّر إزالة الخلفية."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    color = Color.Black.copy(alpha = 0.52f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(32.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.DeleteOutline,
+                                            contentDescription = "إزالة الخلفية",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                onClick = { if (!busy) bannerPicker.launch("image/*") },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.Black.copy(alpha = 0.56f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                             ) {
-                                CircularProgressIndicator(color = colors.ribbon, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Wallpaper,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = if (profile?.bannerUrl.isNullOrBlank()) "إضافة خلفية" else "تغيير الخلفية",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
 
-                    // Crisp Camera Badge at Bottom-End
+                    // Large 108dp Tappable Portrait Overlapping the Banner
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.ribbon)
-                            .border(2.dp, colors.surface, CircleShape),
+                            .align(Alignment.BottomCenter)
+                            .size(114.dp)
+                            .clickable(enabled = !busy) { avatarPicker.launch("image/*") },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.Outlined.PhotoCamera,
-                            contentDescription = "تغيير الصورة",
-                            tint = colors.onRibbon,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
-
-                // Author Pen Name + Admin Badge + Join Date
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = profile?.penName?.ifBlank { fallbackPenName } ?: fallbackPenName,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.inkPrimary,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (isAdmin) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(colors.ribbon)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Outlined.Shield, null, tint = colors.onRibbon, modifier = Modifier.size(13.dp))
-                                Text("مشرف عام", style = MaterialTheme.typography.labelMedium, color = colors.onRibbon, fontWeight = FontWeight.SemiBold)
+                        Box(
+                            modifier = Modifier
+                                .size(110.dp)
+                                .clip(CircleShape)
+                                .background(colors.surface)
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(colors.canvas)
+                                .border(2.5.dp, colors.ribbon, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!profile?.avatarUrl.isNullOrBlank()) {
+                                key(profile?.avatarUrl) {
+                                    AsyncImage(
+                                        model = profile?.avatarUrl,
+                                        contentDescription = "تغيير صورة الملف الشخصي وضبط مقاسها",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    Icons.Outlined.PersonOutline,
+                                    contentDescription = "إضافة صورة شخصية",
+                                    tint = colors.ribbon,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                            }
+                            if (busy) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(colors.canvas.copy(alpha = 0.65f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(color = colors.ribbon, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                                }
                             }
                         }
-                        if (joinDate.isNotBlank()) {
-                            Text(
-                                text = "انضم في $joinDate",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkSecondary
+
+                        // Crisp Camera Badge at Bottom-End
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(colors.ribbon)
+                                .border(2.dp, colors.surface, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Outlined.PhotoCamera,
+                                contentDescription = "تغيير الصورة وضبط مقاسها",
+                                tint = colors.onRibbon,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
                 }
 
-                // 4-Column Editorial Author Ledger (Hairline Dividers)
-                HorizontalDivider(color = colors.hairline)
-                Row(
+                // Author Pen Name + Admin Badge + Join Date + Ledger
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    LedgerMetricCell("النقاط", "$points", Modifier.weight(1f))
-                    VerticalLedgerDivider()
-                    LedgerMetricCell("المشاهدات", "${profile?.totalViews ?: 0}", Modifier.weight(1f))
-                    VerticalLedgerDivider()
-                    LedgerMetricCell("الإعجابات", "${profile?.totalLikes ?: 0}", Modifier.weight(1f))
-                    VerticalLedgerDivider()
-                    LedgerMetricCell("الروايات", "${profile?.publishedCount ?: 0}", Modifier.weight(1f))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = profile?.penName?.ifBlank { fallbackPenName } ?: fallbackPenName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkPrimary,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isAdmin) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(colors.ribbon)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Shield, null, tint = colors.onRibbon, modifier = Modifier.size(13.dp))
+                                    Text("مشرف عام", style = MaterialTheme.typography.labelMedium, color = colors.onRibbon, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            if (joinDate.isNotBlank()) {
+                                Text(
+                                    text = "انضم في $joinDate",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.inkSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    // 4-Column Editorial Author Ledger (Hairline Dividers)
+                    HorizontalDivider(color = colors.hairline)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LedgerMetricCell("النقاط", "$points", Modifier.weight(1f))
+                        VerticalLedgerDivider()
+                        LedgerMetricCell("المشاهدات", "${profile?.totalViews ?: 0}", Modifier.weight(1f))
+                        VerticalLedgerDivider()
+                        LedgerMetricCell("الإعجابات", "${profile?.totalLikes ?: 0}", Modifier.weight(1f))
+                        VerticalLedgerDivider()
+                        LedgerMetricCell("الروايات", "${profile?.publishedCount ?: 0}", Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -462,7 +637,7 @@ fun OnlineProfilePanel(
                     onClick = {
                         busy = true
                         msg = null
-                        onUpdateProfile(bioText, null, false) { res ->
+                        onUpdateProfile(bioText, null, false, null, false) { res ->
                             busy = false
                             res.onSuccess {
                                 isErr = false
@@ -892,16 +1067,50 @@ fun AuthorPublicProfileDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(86.dp)
-                                .clip(CircleShape)
-                                .background(colors.surface)
-                                .border(2.dp, colors.ribbon, CircleShape),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .height(152.dp)
                         ) {
-                            if (!p?.avatarUrl.isNullOrBlank()) {
-                                AsyncImage(model = p?.avatarUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            } else {
-                                Icon(Icons.Outlined.PersonOutline, null, tint = colors.ribbon, modifier = Modifier.size(36.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(108.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = if (colors.isDark) {
+                                                listOf(Color(0xFF281A18), Color(0xFF1A1918), Color(0xFF2D211B))
+                                            } else {
+                                                listOf(Color(0xFFEBE2D7), Color(0xFFDFD2C3), Color(0xFFE8D8C8))
+                                            }
+                                        )
+                                    )
+                            ) {
+                                if (!p?.bannerUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = p?.bannerUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .size(90.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.canvas)
+                                    .padding(3.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.surface)
+                                    .border(2.dp, colors.ribbon, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!p?.avatarUrl.isNullOrBlank()) {
+                                    AsyncImage(model = p?.avatarUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                } else {
+                                    Icon(Icons.Outlined.PersonOutline, null, tint = colors.ribbon, modifier = Modifier.size(36.dp))
+                                }
                             }
                         }
                         Text(p?.penName ?: authorNameFallback, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, color = colors.inkPrimary)

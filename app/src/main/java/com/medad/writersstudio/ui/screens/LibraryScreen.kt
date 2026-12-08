@@ -39,8 +39,10 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MovieCreation
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -117,7 +119,8 @@ fun LibraryScreen(
     onSaveBackupToUri: (android.net.Uri, (Result<BackupSummary>) -> Unit) -> Unit,
     onDirectUploadToDrive: () -> Unit,
     onRestoreBackupFromUri: (android.net.Uri, (Result<BackupSummary>) -> Unit) -> Unit,
-    onOpenOnlinePublishing: () -> Unit
+    onOpenOnlinePublishing: () -> Unit,
+    onOpenOnlineProfile: () -> Unit
 ) {
     val colors = MiraxTheme.colors
     val novels = db.novels
@@ -132,6 +135,7 @@ fun LibraryScreen(
     var showDailyGoalDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showAnimeMangaDialog by remember { mutableStateOf(false) }
+    var showStoreDialog by remember { mutableStateOf(false) }
     var editingNovel by remember { mutableStateOf<Novel?>(null) }
     var deletingNovel by remember { mutableStateOf<Novel?>(null) }
     val context = LocalContext.current
@@ -162,14 +166,6 @@ fun LibraryScreen(
             MiraxBottomBar(
                 items = listOf(
                     MiraxBottomNavItem(
-                        label = "أنميشن",
-                        icon = Icons.Outlined.MovieCreation,
-                        contentDescription = "الأنميشن والمانجا — مغلق، قريباً",
-                        isLocked = true,
-                        badgeText = "قريباً",
-                        onClick = { showAnimeMangaDialog = true }
-                    ),
-                    MiraxBottomNavItem(
                         label = "المكتبة",
                         icon = Icons.Outlined.AutoStories,
                         contentDescription = "العودة لأعلى المكتبة",
@@ -194,6 +190,28 @@ fun LibraryScreen(
                         icon = Icons.Outlined.Public,
                         contentDescription = "النشر الأونلاين ومكتبة القرّاء",
                         onClick = onOpenOnlinePublishing
+                    ),
+                    MiraxBottomNavItem(
+                        label = "ملفي",
+                        icon = Icons.Outlined.PersonOutline,
+                        contentDescription = "الملف الشخصي والرتب والنقاط",
+                        onClick = onOpenOnlineProfile
+                    ),
+                    MiraxBottomNavItem(
+                        label = "المتجر",
+                        icon = Icons.Outlined.Storefront,
+                        contentDescription = "متجر ميراكس — مغلق، قريباً",
+                        isLocked = true,
+                        badgeText = "قريباً",
+                        onClick = { showStoreDialog = true }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "أنميشن",
+                        icon = Icons.Outlined.MovieCreation,
+                        contentDescription = "الأنميشن والمانجا — مغلق، قريباً",
+                        isLocked = true,
+                        badgeText = "قريباً",
+                        onClick = { showAnimeMangaDialog = true }
                     ),
                     MiraxBottomNavItem(
                         label = "احتياطي",
@@ -633,6 +651,40 @@ fun LibraryScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAnimeMangaDialog = false }) {
+                    Text("حسناً", color = colors.ribbon)
+                }
+            }
+        )
+    }
+
+    if (showStoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showStoreDialog = false },
+            containerColor = colors.surfaceElevated,
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Storefront,
+                    contentDescription = null,
+                    tint = colors.ribbon,
+                    modifier = Modifier.size(MiraxIconSize.Lg)
+                )
+            },
+            title = {
+                Text(
+                    text = "متجر ميراكس — قريباً",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = "متجر ميراكس استوديو قيد التجهيز حالياً، وسيتيح قريباً استبدال نقاطك بخلفيات حصرية وإطارات للصور الشخصية وشارات أدبية مميزة.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showStoreDialog = false }) {
                     Text("حسناً", color = colors.ribbon)
                 }
             }

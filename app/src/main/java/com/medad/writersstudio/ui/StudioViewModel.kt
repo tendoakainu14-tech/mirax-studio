@@ -681,11 +681,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         bio: String? = null,
         avatarPath: String? = null,
         clearAvatar: Boolean = false,
+        bannerPath: String? = null,
+        clearBanner: Boolean = false,
         onComplete: (Result<OnlineUserProfile>) -> Unit
     ) {
         val token = _db.value.settings.onlineAccessToken
         viewModelScope.launch {
-            val res = onlineClient.updateProfile(token, bio, avatarPath, clearAvatar)
+            val res = onlineClient.updateProfile(
+                accessToken = token,
+                bio = bio,
+                avatarPath = avatarPath,
+                clearAvatar = clearAvatar,
+                bannerPath = bannerPath,
+                clearBanner = clearBanner
+            )
             res.onSuccess { _onlineProfile.value = it }
             onComplete(res)
         }

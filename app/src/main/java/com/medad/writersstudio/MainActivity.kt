@@ -166,12 +166,24 @@ fun MiraxStudioRoot(
                         viewModel.restoreBackupFromUri(uri, onComplete)
                     },
                     onOpenOnlinePublishing = {
-                        navController.navigate("online")
+                        navController.navigate("online?tab=0")
+                    },
+                    onOpenOnlineProfile = {
+                        navController.navigate("online?tab=2")
                     }
                 )
             }
 
-            composable("online") {
+            composable(
+                route = "online?tab={tab}",
+                arguments = listOf(
+                    navArgument("tab") {
+                        type = NavType.IntType
+                        defaultValue = 0
+                    }
+                )
+            ) { backStackEntry ->
+                val initialTab = backStackEntry.arguments?.getInt("tab") ?: 0
                 val onlineNovels by viewModel.onlineNovels.collectAsStateWithLifecycle()
                 val onlineProfile by viewModel.onlineProfile.collectAsStateWithLifecycle()
                 val onlineLoading by viewModel.onlineLoading.collectAsStateWithLifecycle()
@@ -183,11 +195,12 @@ fun MiraxStudioRoot(
                     onlineProfile = onlineProfile,
                     isLoading = onlineLoading,
                     errorMessage = onlineError,
+                    initialTab = initialTab,
                     onBack = { navController.popBackStack() },
                     onRefresh = { viewModel.refreshOnlineNovels() },
                     onImportAvatar = { uri -> viewModel.importMediaImage(uri, "profile_avatar") },
-                    onUpdateProfile = { bio, avatarPath, clearAvatar, onComplete ->
-                        viewModel.updateMyOnlineProfile(bio, avatarPath, clearAvatar, onComplete)
+                    onUpdateProfile = { bio, avatarPath, clearAvatar, bannerPath, clearBanner, onComplete ->
+                        viewModel.updateMyOnlineProfile(bio, avatarPath, clearAvatar, bannerPath, clearBanner, onComplete)
                     },
                     onLoadPublicProfile = { userId, onComplete ->
                         viewModel.loadPublicProfile(userId, onComplete)

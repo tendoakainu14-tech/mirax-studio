@@ -87,6 +87,7 @@ data class OnlineUserProfile(
     val penName: String = "كاتب ميراكس",
     val bio: String = "",
     val avatarUrl: String? = null,
+    val bannerUrl: String? = null,
     val points: Int = 0,
     val level: Int = 1,
     val rank: String = "قارئ مبتدئ",
@@ -179,19 +180,27 @@ class OnlinePublishingClient(
         accessToken: String,
         bio: String? = null,
         avatarPath: String? = null,
-        clearAvatar: Boolean = false
+        clearAvatar: Boolean = false,
+        bannerPath: String? = null,
+        clearBanner: Boolean = false
     ): Result<OnlineUserProfile> = withContext(Dispatchers.IO) {
         runCatching {
             require(accessToken.isNotBlank()) { "يرجى تسجيل الدخول أولاً." }
             val avatarBase64 = if (!avatarPath.isNullOrBlank()) {
-                encodeResizedJpegBase64(avatarPath, maxDimension = 512, quality = 82)
-                    ?: error("تعذّر معالجة الصورة المختارة.")
+                encodeResizedJpegBase64(avatarPath, maxDimension = 512, quality = 84)
+                    ?: error("تعذّر معالجة الصورة الشخصية المختارة.")
+            } else null
+            val bannerBase64 = if (!bannerPath.isNullOrBlank()) {
+                encodeResizedJpegBase64(bannerPath, maxDimension = 1024, quality = 84)
+                    ?: error("تعذّر معالجة صورة الخلفية المختارة.")
             } else null
 
             val payload = buildJsonObject {
                 if (bio != null) put("bio", bio.trim())
                 if (avatarBase64 != null) put("avatarBase64", avatarBase64)
                 if (clearAvatar) put("clearAvatar", true)
+                if (bannerBase64 != null) put("bannerBase64", bannerBase64)
+                if (clearBanner) put("clearBanner", true)
             }.toString()
             val (code, body) = request("POST", "$baseUrl/api/profile", bearerToken = accessToken, body = payload)
             if (code !in 200..299) error(parseError(body, "تعذّر تحديث الملف الشخصي ($code)."))

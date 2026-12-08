@@ -2,6 +2,7 @@ package com.medad.writersstudio.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,7 +59,7 @@ data class MiraxBottomNavItem(
  * Unified Architectural Editorial Bottom Bar (Arabic Literary Press).
  * - Single Outlined icon family, always paired with crisp Arabic labels.
  * - Supports primary center action and locked "Coming Soon" teaser tabs with lock badge.
- * - >= 48dp touch targets, dual visual state cues (indicator bar + capsule + label weight).
+ * - Automatically enables smooth horizontal scroll with generous 64dp+ tab width when > 6 items.
  */
 @Composable
 fun MiraxBottomBar(
@@ -64,8 +67,9 @@ fun MiraxBottomBar(
     modifier: Modifier = Modifier
 ) {
     val colors = MiraxTheme.colors
-    val isDense = items.size >= 6
-    val capsuleWidth = if (isDense) 40.dp else 46.dp
+    val isScrollable = items.size > 6
+    val isDense = items.size == 6
+    val capsuleWidth = if (isDense) 40.dp else 44.dp
 
     Surface(
         color = colors.surface,
@@ -82,8 +86,12 @@ fun MiraxBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (isDense) 4.dp else 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .then(
+                        if (isScrollable) Modifier.horizontalScroll(rememberScrollState())
+                        else Modifier
+                    )
+                    .padding(horizontal = if (isScrollable) 8.dp else if (isDense) 4.dp else 6.dp, vertical = 6.dp),
+                horizontalArrangement = if (isScrollable) Arrangement.spacedBy(4.dp) else Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
@@ -91,12 +99,15 @@ fun MiraxBottomBar(
                     val labelStyle = if (isDense) {
                         MaterialTheme.typography.labelMedium.copy(fontSize = 10.5.sp)
                     } else {
-                        MaterialTheme.typography.labelMedium
+                        MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp)
                     }
 
                     Column(
                         modifier = Modifier
-                            .weight(1f)
+                            .then(
+                                if (isScrollable) Modifier.widthIn(min = 64.dp)
+                                else Modifier.weight(1f)
+                            )
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(
                                 interactionSource = interactionSource,

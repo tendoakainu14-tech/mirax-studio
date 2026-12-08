@@ -112,10 +112,18 @@ fun OnlinePublishingScreen(
     onlineProfile: OnlineUserProfile?,
     isLoading: Boolean,
     errorMessage: String?,
+    initialTab: Int = 0,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onImportAvatar: suspend (android.net.Uri) -> String?,
-    onUpdateProfile: (bio: String?, avatarPath: String?, clearAvatar: Boolean, onComplete: (Result<OnlineUserProfile>) -> Unit) -> Unit,
+    onUpdateProfile: (
+        bio: String?,
+        avatarPath: String?,
+        clearAvatar: Boolean,
+        bannerPath: String?,
+        clearBanner: Boolean,
+        onComplete: (Result<OnlineUserProfile>) -> Unit
+    ) -> Unit,
     onLoadPublicProfile: (userId: String, onComplete: (Result<OnlineUserProfile>) -> Unit) -> Unit,
     onSignUp: (email: String, password: String, penName: String, onComplete: (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignIn: (email: String, password: String, onComplete: (Result<OnlineAuthResult>) -> Unit) -> Unit,
@@ -141,7 +149,7 @@ fun OnlinePublishingScreen(
     val isSignedIn = settings.onlineAccessToken.isNotBlank() && settings.onlineUserId.isNotBlank()
     val isAdmin = isSignedIn && settings.onlineRole == "admin"
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
     var readingNovel by remember { mutableStateOf<OnlineNovel?>(null) }
     var publishingNovel by remember { mutableStateOf<Novel?>(null) }
     var viewingAuthor by remember { mutableStateOf<Pair<String, String>?>(null) }
