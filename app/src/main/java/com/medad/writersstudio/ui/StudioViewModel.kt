@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.medad.writersstudio.data.BackupSummary
 import com.medad.writersstudio.data.Chapter
 import com.medad.writersstudio.data.CharacterCard
 import com.medad.writersstudio.data.CharacterChemistry
@@ -579,9 +580,58 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun exportStudioBackup(onReady: (Intent) -> Unit) {
+        uploadBackupToGoogleDrive(onReady)
+    }
+
+    fun saveBackupToUri(targetUri: Uri, onComplete: (Result<BackupSummary>) -> Unit) {
         viewModelScope.launch {
-            val file = repository.exportBackupJsonFile(_db.value)
-            shareFile(file, "application/json", "نسخة احتياطية — ميراكس استوديو", "حفظ نسخة احتياطية", onReady)
+            val result = repository.writeFullBackupZipToUri(_db.value, targetUri)
+            if (result.isSuccess) {
+                updateSettings { it.copy(lastBackupAt = System.currentTimeMillis()) }
+            }
+            onComplete(result)
+        }
+    }
+
+    fun uploadBackupToGoogleDrive(onReady: (Intent) -> Unit) {
+        viewModelScope.launch {
+            val (file, _) = repository.exportFullBackupZipFile(_db.value)
+            updateSettings { it.copy(lastBackupAt = System.currentTimeMillis()) }
+            val app = getApplication<Application>()
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
+
+            // Try targeting Google Drive directly if installed; fall back cleanly to system share chooser
+            val driveIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/zip"
+                setPackage("com.google.android.apps.docs")
+                putExtra(Intent.EXTRA_SUBJECT, "Mirax Studio Backup")
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val hasDrive = app.packageManager.resolveActivity(driveIntent, 0) != null
+            if (hasDrive) {
+                onReady(driveIntent)
+            } else {
+                val fallback = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/zip"
+                    putExtra(Intent.EXTRA_SUBJECT, "نسخة احتياطية كاملة — ميراكس استوديو")
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                onReady(Intent.createChooser(fallback, "حفظ النسخة الاحتياطية في Google Drive"))
+            }
+        }
+    }
+
+    fun restoreBackupFromUri(sourceUri: Uri, onComplete: (Result<BackupSummary>) -> Unit) {
+        viewModelScope.launch {
+            val result = repository.restoreBackupFromUri(sourceUri)
+            result.onSuccess { (restoredDb, summary) ->
+                _db.value = restoredDb
+                onComplete(Result.success(summary))
+            }.onFailure { err ->
+                onComplete(Result.failure(err))
+            }
         }
     }
 

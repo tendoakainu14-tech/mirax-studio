@@ -15,7 +15,8 @@ data class StudioSettings(
     val editorFontSizeSp: Float = 18f,
     val editorLineHeightMultiplier: Float = 1.75f,
     val editorUseSerif: Boolean = true,
-    val editorJustifyText: Boolean = false
+    val editorJustifyText: Boolean = false,
+    val lastBackupAt: Long = 0L
 )
 
 @Serializable

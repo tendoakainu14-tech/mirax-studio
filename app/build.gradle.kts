@@ -13,8 +13,8 @@ android {
         applicationId = "com.mirax.studio"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "3.3.0-alpha.1"
+        versionCode = 9
+        versionName = "3.4.0-alpha.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

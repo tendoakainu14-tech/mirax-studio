@@ -63,11 +63,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.medad.writersstudio.data.BackupSummary
 import com.medad.writersstudio.data.NOVEL_STATUSES
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.StudioDatabase
 import com.medad.writersstudio.data.computeWritingStreak
 import com.medad.writersstudio.data.todayDateKey
+import com.medad.writersstudio.ui.components.BackupRestoreDialog
 import com.medad.writersstudio.ui.components.BookCoverArt
 import com.medad.writersstudio.ui.components.DailyGoalDialog
 import com.medad.writersstudio.ui.components.MiraxBottomBar
@@ -101,7 +103,9 @@ fun LibraryScreen(
     onDeleteNovel: (String) -> Unit,
     onUpdateDailyGoal: (Int) -> Unit,
     onToggleTheme: () -> Unit,
-    onExportBackup: () -> Unit
+    onSaveBackupToUri: (android.net.Uri, (Result<BackupSummary>) -> Unit) -> Unit,
+    onDirectUploadToDrive: () -> Unit,
+    onRestoreBackupFromUri: (android.net.Uri, (Result<BackupSummary>) -> Unit) -> Unit
 ) {
     val colors = MiraxTheme.colors
     val novels = db.novels
@@ -114,6 +118,7 @@ fun LibraryScreen(
     var selectedStatus by remember { mutableStateOf("الكل") }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showDailyGoalDialog by remember { mutableStateOf(false) }
+    var showBackupDialog by remember { mutableStateOf(false) }
     var editingNovel by remember { mutableStateOf<Novel?>(null) }
     var deletingNovel by remember { mutableStateOf<Novel?>(null) }
 
@@ -171,8 +176,8 @@ fun LibraryScreen(
                     MiraxBottomNavItem(
                         label = "احتياطي",
                         icon = Icons.Outlined.CloudUpload,
-                        contentDescription = "حفظ نسخة احتياطية",
-                        onClick = onExportBackup
+                        contentDescription = "النسخ الاحتياطي و Google Drive",
+                        onClick = { showBackupDialog = true }
                     ),
                     MiraxBottomNavItem(
                         label = if (colors.isDark) "فاتح" else "داكن",
@@ -539,6 +544,16 @@ fun LibraryScreen(
                 onUpdateDailyGoal(newGoal)
                 showDailyGoalDialog = false
             }
+        )
+    }
+
+    if (showBackupDialog) {
+        BackupRestoreDialog(
+            db = db,
+            onSaveToGoogleDriveUri = onSaveBackupToUri,
+            onDirectUploadToGoogleDrive = onDirectUploadToDrive,
+            onRestoreFromUri = onRestoreBackupFromUri,
+            onDismiss = { showBackupDialog = false }
         )
     }
 

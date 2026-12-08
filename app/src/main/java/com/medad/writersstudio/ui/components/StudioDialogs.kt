@@ -853,7 +853,7 @@ fun WorldEntryDialog(
     var imagePath by remember { mutableStateOf(existing?.imagePath) }
 
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+        contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             scope.launch {
@@ -882,38 +882,54 @@ fun WorldEntryDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Optional Visual Reference Image
-                val imgFile = imagePath?.let { File(it) }?.takeIf { it.exists() }
+                val imgFile = remember(imagePath) { imagePath?.let { File(it) }?.takeIf { it.exists() } }
                 if (imgFile != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, colors.hairline, RoundedCornerShape(10.dp))
-                    ) {
-                        AsyncImage(
-                            model = imgFile,
-                            contentDescription = title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        IconButton(
-                            onClick = { imagePath = null },
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .clip(CircleShape)
-                                .background(colors.canvas.copy(alpha = 0.8f))
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, colors.hairline, RoundedCornerShape(10.dp))
+                                .clickable { imagePicker.launch("image/*") }
                         ) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "إزالة الصورة", tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
+                            AsyncImage(
+                                model = imgFile,
+                                contentDescription = title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { imagePicker.launch("image/*") },
+                                border = BorderStroke(1.dp, colors.ribbon),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f).height(42.dp)
+                            ) {
+                                Icon(Icons.Outlined.AddPhotoAlternate, null, tint = colors.ribbon, modifier = Modifier.size(MiraxIconSize.Sm))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("تغيير الصورة", style = MaterialTheme.typography.labelLarge, color = colors.ribbon)
+                            }
+                            OutlinedButton(
+                                onClick = { imagePath = null },
+                                border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(42.dp)
+                            ) {
+                                Icon(Icons.Outlined.DeleteOutline, null, tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("إزالة", style = MaterialTheme.typography.labelLarge, color = colors.danger)
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                 } else {
                     OutlinedButton(
-                        onClick = {
-                            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
+                        onClick = { imagePicker.launch("image/*") },
                         border = BorderStroke(1.dp, colors.hairline),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()

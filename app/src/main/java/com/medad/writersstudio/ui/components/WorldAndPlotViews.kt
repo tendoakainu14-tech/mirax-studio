@@ -1,7 +1,6 @@
 package com.medad.writersstudio.ui.components
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -45,7 +44,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -283,7 +284,7 @@ fun InteractiveWorldMapCard(
     var selectedPinId by remember { mutableStateOf<String?>(null) }
 
     val mapPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+        contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             scope.launch {
@@ -315,12 +316,10 @@ fun InteractiveWorldMapCard(
                     }
                 }
                 Row {
-                    IconButton(onClick = {
-                        mapPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) {
+                    IconButton(onClick = { mapPicker.launch("image/*") }) {
                         Icon(
                             Icons.Outlined.AddPhotoAlternate,
-                            contentDescription = "رفع صورة خريطة العالم",
+                            contentDescription = if (mapImagePath == null) "رفع صورة خريطة العالم" else "تغيير صورة خريطة العالم",
                             tint = colors.inkPrimary,
                             modifier = Modifier.size(MiraxIconSize.Md)
                         )
@@ -357,42 +356,66 @@ fun InteractiveWorldMapCard(
                     .aspectRatio(16f / 10f)
             )
 
-            // Quick Action Bar
+            // Action Row 1: Place Pin Mode
+            OutlinedButton(
+                onClick = { placePinMode = !placePinMode },
+                border = BorderStroke(1.dp, if (placePinMode) colors.ribbon else colors.hairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (placePinMode) colors.ribbonSoft else Color.Transparent,
+                    contentColor = if (placePinMode) colors.ribbon else colors.inkPrimary
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp)
+            ) {
+                Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(MiraxIconSize.Sm))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (placePinMode) "اضغط على الخريطة لوضع الدبوس" else "إضافة موقع على الخريطة",
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Action Row 2: Upload / Change / Remove Map Image (Always clearly visible!)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = { placePinMode = !placePinMode },
-                    border = BorderStroke(1.dp, if (placePinMode) colors.ribbon else colors.hairline),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (placePinMode) colors.ribbonSoft else Color.Transparent,
-                        contentColor = if (placePinMode) colors.ribbon else colors.inkPrimary
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.weight(1f).height(44.dp)
-                ) {
-                    Icon(Icons.Outlined.AddLocationAlt, contentDescription = null, modifier = Modifier.size(MiraxIconSize.Sm))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (placePinMode) "اضغط على الخريطة لوضع الدبوس" else "إضافة موقع على الخريطة",
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
                 if (mapImagePath == null) {
                     Button(
-                        onClick = {
-                            mapPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
+                        onClick = { mapPicker.launch("image/*") },
                         colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    ) {
+                        Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(MiraxIconSize.Sm))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("رفع صورة الخريطة", style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { mapPicker.launch("image/*") },
+                        border = BorderStroke(1.dp, colors.ribbon),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.ribbon),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(MiraxIconSize.Sm))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("تغيير صورة الخريطة", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { onSetMapPath(null) },
+                        border = BorderStroke(1.dp, colors.danger.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.danger),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.height(44.dp)
                     ) {
-                        Text("رفع خريطة", style = MaterialTheme.typography.labelLarge)
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "إزالة صورة الخريطة", modifier = Modifier.size(MiraxIconSize.Sm))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("إزالة", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -447,7 +470,7 @@ fun FullScreenWorldMapDialog(
     val selectedPin = remember(pins, selectedPinId) { pins.firstOrNull { it.id == selectedPinId } }
 
     val mapPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+        contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             scope.launch {
@@ -478,10 +501,13 @@ fun FullScreenWorldMapDialog(
                     }
                     Text("خريطة العالم", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary)
                     Row {
-                        IconButton(onClick = {
-                            mapPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }) {
+                        IconButton(onClick = { mapPicker.launch("image/*") }) {
                             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "تغيير صورة الخريطة", tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Md))
+                        }
+                        if (mapImagePath != null) {
+                            IconButton(onClick = { onSetMapPath(null) }) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "إزالة صورة الخريطة", tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Md))
+                            }
                         }
                         IconButton(onClick = { placePinMode = !placePinMode }) {
                             Icon(
@@ -577,11 +603,17 @@ private fun WorldMapViewport(
     modifier: Modifier = Modifier
 ) {
     val colors = MiraxTheme.colors
-    val mapFile = mapImagePath?.let { File(it) }?.takeIf { it.exists() }
+    val mapFile = remember(mapImagePath) { mapImagePath?.let { File(it) }?.takeIf { it.exists() } }
     var scale by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
+
+    LaunchedEffect(mapImagePath) {
+        scale = 1f
+        panX = 0f
+        panY = 0f
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -632,12 +664,14 @@ private fun WorldMapViewport(
                 }
         ) {
             if (mapFile != null) {
-                AsyncImage(
-                    model = mapFile,
-                    contentDescription = "خريطة العالم",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                key(mapImagePath) {
+                    AsyncImage(
+                        model = mapFile,
+                        contentDescription = "خريطة العالم",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             } else {
                 // Authentic Cartographic Coordinate Grid Canvas (works immediately even before uploading a map!)
                 Canvas(modifier = Modifier.fillMaxSize()) {

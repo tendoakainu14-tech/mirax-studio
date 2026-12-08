@@ -155,8 +155,14 @@ fun MiraxStudioRoot(
                             )
                         }
                     },
-                    onExportBackup = {
-                        viewModel.exportStudioBackup { intent -> context.startActivity(intent) }
+                    onSaveBackupToUri = { uri, onComplete ->
+                        viewModel.saveBackupToUri(uri, onComplete)
+                    },
+                    onDirectUploadToDrive = {
+                        viewModel.uploadBackupToGoogleDrive { intent -> context.startActivity(intent) }
+                    },
+                    onRestoreBackupFromUri = { uri, onComplete ->
+                        viewModel.restoreBackupFromUri(uri, onComplete)
                     }
                 )
             }

@@ -14,9 +14,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+data class BackupSummary(
+    val novelsCount: Int,
+    val chaptersCount: Int,
+    val imagesCount: Int
+)
 
 class StudioRepository(private val context: Context) {
 
@@ -270,6 +281,179 @@ class StudioRepository(private val context: Context) {
         file.writeText(json.encodeToString(db), Charsets.UTF_8)
         file
     }
+
+    /**
+     * Writes a self-contained portable ZIP archive (JSON + all cover/avatar/map/world/plot images)
+     * directly to a SAF Uri (e.g. Google Drive or external storage).
+     */
+    suspend fun writeFullBackupZipToUri(db: StudioDatabase, targetUri: Uri): Result<BackupSummary> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val out = context.contentResolver.openOutputStream(targetUri)
+                    ?: error("تعذّر فتح مسار الحفظ المختار.")
+                out.use { stream ->
+                    writeFullBackupZipToStream(db, stream)
+                }
+            }
+        }
+
+    /**
+     * Builds a complete portable ZIP backup file in cache for direct upload/share to Google Drive.
+     */
+    suspend fun exportFullBackupZipFile(db: StudioDatabase): Pair<File, BackupSummary> =
+        withContext(Dispatchers.IO) {
+            val file = File(exportsDir, "MiraxStudio_Backup_${todayDateKey()}.zip")
+            val summary = FileOutputStream(file).use { stream ->
+                writeFullBackupZipToStream(db, stream)
+            }
+            file to summary
+        }
+
+    private fun writeFullBackupZipToStream(db: StudioDatabase, outputStream: OutputStream): BackupSummary {
+        val mediaFiles = linkedMapOf<String, File>()
+
+        fun registerMedia(path: String?): String? {
+            if (path.isNullOrBlank()) return null
+            val f = File(path)
+            if (!f.exists() || !f.isFile) return null
+            val safeName = f.name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val entryKey = "media/$safeName"
+            mediaFiles[entryKey] = f
+            return entryKey
+        }
+
+        // Produce a portable database copy where all image paths are relative "media/<filename>"
+        val portableDb = db.copy(
+            novels = db.novels.map { novel ->
+                novel.copy(
+                    coverImagePath = registerMedia(novel.coverImagePath),
+                    worldMapImagePath = registerMedia(novel.worldMapImagePath),
+                    characters = novel.characters.map { ch ->
+                        ch.copy(avatarPath = registerMedia(ch.avatarPath))
+                    },
+                    worldEntries = novel.worldEntries.map { w ->
+                        w.copy(imagePath = registerMedia(w.imagePath))
+                    },
+                    plotNotes = novel.plotNotes.map { p ->
+                        p.copy(imagePath = registerMedia(p.imagePath))
+                    }
+                )
+            }
+        )
+
+        ZipOutputStream(outputStream.buffered()).use { zos ->
+            // 1. Write portable JSON database
+            zos.putNextEntry(ZipEntry("mirax_studio_db.json"))
+            zos.write(json.encodeToString(portableDb).toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+
+            // 2. Write every referenced image asset
+            mediaFiles.forEach { (entryPath, file) ->
+                runCatching {
+                    zos.putNextEntry(ZipEntry(entryPath))
+                    file.inputStream().use { input -> input.copyTo(zos) }
+                    zos.closeEntry()
+                }
+            }
+        }
+
+        return BackupSummary(
+            novelsCount = db.novels.size,
+            chaptersCount = db.novels.sumOf { it.chapters.size },
+            imagesCount = mediaFiles.size
+        )
+    }
+
+    /**
+     * Restores a complete Mirax Studio backup from Google Drive or device storage.
+     * Supports both full portable ZIP archives (JSON + all images) and legacy raw JSON files.
+     */
+    suspend fun restoreBackupFromUri(sourceUri: Uri): Result<Pair<StudioDatabase, BackupSummary>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val rawBytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
+                    ?: error("تعذّر قراءة ملف النسخة الاحتياطية.")
+                if (rawBytes.isEmpty()) error("الملف المختار فارغ.")
+
+                val isZip = rawBytes.size >= 4 &&
+                    rawBytes[0] == 0x50.toByte() &&
+                    rawBytes[1] == 0x4B.toByte() &&
+                    rawBytes[2] == 0x03.toByte() &&
+                    rawBytes[3] == 0x04.toByte()
+
+                val restoredDb: StudioDatabase
+                var restoredImagesCount = 0
+
+                if (isZip) {
+                    var jsonPayload: String? = null
+                    val extractedPaths = mutableMapOf<String, String>()
+
+                    ZipInputStream(ByteArrayInputStream(rawBytes)).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            val name = entry.name
+                            if (!entry.isDirectory) {
+                                if (name == "mirax_studio_db.json" || name.endsWith(".json")) {
+                                    jsonPayload = zis.readBytes().toString(Charsets.UTF_8)
+                                } else if (name.startsWith("media/")) {
+                                    val baseName = File(name).name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                                    if (baseName.isNotBlank()) {
+                                        val dest = File(imagesDir, baseName)
+                                        dest.outputStream().use { out -> zis.copyTo(out) }
+                                        extractedPaths["media/$baseName"] = dest.absolutePath
+                                        extractedPaths[name] = dest.absolutePath
+                                        restoredImagesCount++
+                                    }
+                                }
+                            }
+                            zis.closeEntry()
+                            entry = zis.nextEntry
+                        }
+                    }
+
+                    val payload = jsonPayload ?: error("لم يتم العثور على قاعدة بيانات صالحة داخل النسخة الاحتياطية.")
+                    val decoded = json.decodeFromString<StudioDatabase>(payload)
+
+                    fun remapPath(path: String?): String? {
+                        if (path.isNullOrBlank()) return null
+                        extractedPaths[path]?.let { return it }
+                        val byName = File(path).name
+                        extractedPaths["media/$byName"]?.let { return it }
+                        val existing = File(path)
+                        return if (existing.exists()) path else null
+                    }
+
+                    restoredDb = decoded.copy(
+                        novels = decoded.novels.map { novel ->
+                            novel.copy(
+                                coverImagePath = remapPath(novel.coverImagePath),
+                                worldMapImagePath = remapPath(novel.worldMapImagePath),
+                                characters = novel.characters.map { ch ->
+                                    ch.copy(avatarPath = remapPath(ch.avatarPath))
+                                },
+                                worldEntries = novel.worldEntries.map { w ->
+                                    w.copy(imagePath = remapPath(w.imagePath))
+                                },
+                                plotNotes = novel.plotNotes.map { p ->
+                                    p.copy(imagePath = remapPath(p.imagePath))
+                                }
+                            )
+                        }
+                    )
+                } else {
+                    val text = rawBytes.toString(Charsets.UTF_8)
+                    restoredDb = json.decodeFromString<StudioDatabase>(text)
+                }
+
+                saveDatabase(restoredDb)
+                val summary = BackupSummary(
+                    novelsCount = restoredDb.novels.size,
+                    chaptersCount = restoredDb.novels.sumOf { it.chapters.size },
+                    imagesCount = restoredImagesCount
+                )
+                restoredDb to summary
+            }
+        }
 
     private fun drawRtlLayout(
         canvas: android.graphics.Canvas,

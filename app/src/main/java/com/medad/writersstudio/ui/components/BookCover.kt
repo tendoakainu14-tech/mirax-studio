@@ -21,31 +21,42 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.medad.writersstudio.data.CoverPreset
 import java.io.File
 
+/**
+ * Hardcover Book Cover Renderer (Flat Editorial & Precision 3D Hardcover — v3.4).
+ * - Layout-direction aware (Arabic RTL spine on right, stacked page block on left).
+ * - Coherent unified 3D assembly (spine, cover board, recessed page stack & back board never detach).
+ * - Displays user-uploaded cover artwork clean and unobstructed without redundant text stamping.
+ */
 @Composable
 fun BookCoverArt(
     title: String,
@@ -60,21 +71,24 @@ fun BookCoverArt(
     interactive3D: Boolean = false
 ) {
     val preset = CoverPreset.fromId(coverPresetId)
-    val baseTilt = if (is3D) -16f else 0f
-    var userDragTilt by remember(is3D) { mutableFloatStateOf(0f) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    // Subtle heroic resting yaw toward the spine (positive in RTL so right spine anchors and left pages angle slightly forward)
+    val restingYaw = if (!is3D) 0f else if (isRtl) 9f else -9f
+    var userDragYaw by remember(is3D) { mutableFloatStateOf(0f) }
     val animatedYaw by animateFloatAsState(
-        targetValue = (baseTilt + userDragTilt).coerceIn(-34f, 18f),
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
-        label = "book3dYaw"
+        targetValue = (restingYaw + userDragYaw).coerceIn(-22f, 22f),
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 340f),
+        label = "book3dUnifiedYaw"
     )
 
     val outerModifier = if (is3D && interactive3D) {
         modifier.pointerInput(is3D) {
             detectHorizontalDragGestures(
-                onDragEnd = { userDragTilt = 0f },
-                onDragCancel = { userDragTilt = 0f },
+                onDragEnd = { userDragYaw = 0f },
+                onDragCancel = { userDragYaw = 0f },
                 onHorizontalDrag = { _, dragAmount ->
-                    userDragTilt = (userDragTilt + dragAmount * 0.18f).coerceIn(-18f, 32f)
+                    userDragYaw = (userDragYaw + dragAmount * 0.14f).coerceIn(-16f, 16f)
                 }
             )
         }
@@ -83,84 +97,10 @@ fun BookCoverArt(
     }
 
     Box(
-        modifier = outerModifier.aspectRatio(if (is3D) 0.74f else 0.68f),
+        modifier = outerModifier.aspectRatio(if (is3D) 0.72f else 0.68f),
         contentAlignment = Alignment.Center
     ) {
-        if (is3D) {
-            // Soft realistic floor contact shadow underneath the angled 3D hardcover
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(0.86f)
-                    .height(10.dp)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent)
-                        ),
-                        shape = RoundedCornerShape(99.dp)
-                    )
-            )
-        }
-
-        // Physical 3D Book Assembly (Page Block Edge + Back Board + Front Cover with Perspective)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    top = if (is3D) 3.dp else 0.dp,
-                    bottom = if (is3D) 6.dp else 0.dp,
-                    end = if (is3D) 4.dp else 0.dp
-                )
-        ) {
-            if (is3D) {
-                // Back hardcover board slightly peeking behind pages
-                val backShape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 8.dp, bottomEnd = 8.dp)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 6.dp, top = 3.dp)
-                        .clip(backShape)
-                        .background(preset.bottomColor.copy(alpha = 0.92f))
-                        .border(0.8.dp, preset.accentColor.copy(alpha = 0.25f), backShape)
-                )
-
-                // Visible stacked archival paper pages block on the fore-edge (left/end in RTL)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight(0.95f)
-                        .width(if (compact) 7.dp else 11.dp)
-                        .padding(top = 2.dp, bottom = 2.dp)
-                        .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xFFC9C0B0),
-                                    Color(0xFFEDE7DA),
-                                    Color(0xFFD6CEC0),
-                                    Color(0xFFF3EEE3),
-                                    Color(0xFFBDB4A4)
-                                )
-                            )
-                        )
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val step = 2.4.dp.toPx()
-                        var x = step
-                        while (x < size.width) {
-                            drawLine(
-                                color = Color.Black.copy(alpha = 0.14f),
-                                start = Offset(x, 0f),
-                                end = Offset(x, size.height),
-                                strokeWidth = 0.7f
-                            )
-                            x += step
-                        }
-                    }
-                }
-            }
-
-            // Front Hardcover Plate (with real 3D perspective & directional sheen when is3D == true)
+        if (!is3D) {
             FrontBookCoverSurface(
                 title = title,
                 subtitle = subtitle,
@@ -169,28 +109,164 @@ fun BookCoverArt(
                 coverImagePath = coverImagePath,
                 preset = preset,
                 compact = compact,
-                is3D = is3D,
+                is3D = false,
+                sheenShift = 0f,
+                modifier = Modifier.fillMaxSize()
+            )
+            return@Box
+        }
+
+        // Soft directional grounding shadow underneath the 3D hardcover
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(0.92f)
+                .height(if (compact) 7.dp else 11.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.42f),
+                            Color.Black.copy(alpha = 0.14f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = RoundedCornerShape(99.dp)
+                )
+        )
+
+        val pageBlockDepth = if (compact) 6.dp else 10.dp
+        val backBoardPeek = if (compact) 2.5.dp else 3.5.dp
+        val totalForeEdge = pageBlockDepth + backBoardPeek
+        val pageInsetY = if (compact) 2.5.dp else 4.dp
+
+        // Unified 3D Book Assembly: rotates coherently as ONE solid physical object
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    top = if (compact) 2.dp else 4.dp,
+                    bottom = if (compact) 5.dp else 8.dp,
+                    start = if (compact) 2.dp else 4.dp,
+                    end = if (compact) 2.dp else 4.dp
+                )
+                .graphicsLayer {
+                    rotationY = animatedYaw
+                    cameraDistance = 16f * density
+                    transformOrigin = TransformOrigin(if (isRtl) 0.85f else 0.15f, 0.5f)
+                }
+        ) {
+            // Layer 1: Precision-drawn Back Hardcover Board + Recessed Cream Archival Page Stack
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val forePx = totalForeEdge.toPx()
+                val pagePx = pageBlockDepth.toPx()
+                val peekPx = backBoardPeek.toPx()
+                val insetYPx = pageInsetY.toPx()
+                val rOuter = (if (compact) 4.dp else 7.dp).toPx()
+                val rSpine = (if (compact) 2.dp else 3.dp).toPx()
+
+                // 1a. Back Hardcover Board (peeks neatly behind the fore-edge & slightly below)
+                val backLeft = if (isRtl) 0f else peekPx
+                val backWidth = w - peekPx
+                val backTop = insetYPx * 0.55f
+                val backHeight = h - insetYPx * 0.35f
+                drawRoundRect(
+                    color = preset.bottomColor,
+                    topLeft = Offset(backLeft, backTop),
+                    size = Size(backWidth, backHeight),
+                    cornerRadius = CornerRadius(rOuter, rOuter)
+                )
+                drawRoundRect(
+                    color = preset.accentColor.copy(alpha = 0.24f),
+                    topLeft = Offset(backLeft, backTop),
+                    size = Size(backWidth, backHeight),
+                    cornerRadius = CornerRadius(rOuter, rOuter),
+                    style = Stroke(width = 0.8.dp.toPx())
+                )
+
+                // 1b. Recessed Archival Paper Page Stack (strictly tucked inside top/bottom hardcover overhangs)
+                val pageLeft = if (isRtl) peekPx else (w - forePx)
+                val pageWidth = pagePx + 2.dp.toPx()
+                val pageTop = insetYPx
+                val pageHeight = (h - insetYPx * 2f).coerceAtLeast(1f)
+
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = if (isRtl) {
+                            listOf(
+                                Color(0xFFB8AF9F),
+                                Color(0xFFE7E0D2),
+                                Color(0xFFD5CCB9),
+                                Color(0xFFF3EEE3),
+                                Color(0xFFC5BCB0)
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFFC5BCB0),
+                                Color(0xFFF3EEE3),
+                                Color(0xFFD5CCB9),
+                                Color(0xFFE7E0D2),
+                                Color(0xFFB8AF9F)
+                            )
+                        },
+                        startX = pageLeft,
+                        endX = pageLeft + pageWidth
+                    ),
+                    topLeft = Offset(pageLeft, pageTop),
+                    size = Size(pageWidth, pageHeight),
+                    cornerRadius = CornerRadius(rSpine, rSpine)
+                )
+
+                // Fine stacked paper leaf striations
+                val step = (if (compact) 1.8.dp else 2.2.dp).toPx()
+                var x = pageLeft + step
+                while (x < pageLeft + pageWidth - step * 0.5f) {
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.14f),
+                        start = Offset(x, pageTop + 1f),
+                        end = Offset(x, pageTop + pageHeight - 1f),
+                        strokeWidth = 0.65f
+                    )
+                    x += step
+                }
+
+                // Subtle top & bottom inner cover shadow cast onto the paper edge
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Black.copy(alpha = 0.26f), Color.Transparent),
+                        startY = pageTop,
+                        endY = pageTop + 5.dp.toPx()
+                    ),
+                    topLeft = Offset(pageLeft, pageTop),
+                    size = Size(pageWidth, 5.dp.toPx())
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f)),
+                        startY = pageTop + pageHeight - 5.dp.toPx(),
+                        endY = pageTop + pageHeight
+                    ),
+                    topLeft = Offset(pageLeft, pageTop + pageHeight - 5.dp.toPx()),
+                    size = Size(pageWidth, 5.dp.toPx())
+                )
+            }
+
+            // Layer 2: Front Hardcover Board Plate (flush on spine edge, leaves fore-edge pages cleanly revealed)
+            val sheenShift = ((animatedYaw - restingYaw) / 16f).coerceIn(-1f, 1f)
+            FrontBookCoverSurface(
+                title = title,
+                subtitle = subtitle,
+                author = author,
+                genre = genre,
+                coverImagePath = coverImagePath,
+                preset = preset,
+                compact = compact,
+                is3D = true,
+                sheenShift = sheenShift,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(end = if (is3D) (if (compact) 6.dp else 9.dp) else 0.dp)
-                    .then(
-                        if (is3D) {
-                            Modifier
-                                .graphicsLayer {
-                                    rotationY = animatedYaw
-                                    cameraDistance = 11f * density
-                                    transformOrigin = TransformOrigin(0.08f, 0.5f)
-                                }
-                                .shadow(
-                                    elevation = if (compact) 8.dp else 14.dp,
-                                    shape = RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = 8.dp, bottomEnd = 8.dp),
-                                    ambientColor = Color.Black,
-                                    spotColor = Color.Black
-                                )
-                        } else {
-                            Modifier
-                        }
-                    )
+                    .padding(end = totalForeEdge)
             )
         }
     }
@@ -206,15 +282,18 @@ private fun FrontBookCoverSurface(
     preset: CoverPreset,
     compact: Boolean,
     is3D: Boolean,
+    sheenShift: Float,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(
-        topStart = 2.dp,
-        bottomStart = 2.dp,
-        topEnd = 8.dp,
-        bottomEnd = 8.dp
+        topStart = if (compact) 2.dp else 3.dp,
+        bottomStart = if (compact) 2.dp else 3.dp,
+        topEnd = if (compact) 5.dp else 8.dp,
+        bottomEnd = if (compact) 5.dp else 8.dp
     )
-    val coverFile = coverImagePath?.let { File(it) }?.takeIf { it.exists() }
+    val coverFile = remember(coverImagePath) {
+        coverImagePath?.let { File(it) }?.takeIf { it.exists() }
+    }
     val primaryInk = if (preset.isLightCover) Color(0xFF171614) else Color(0xFFF5F1EA)
     val secondaryInk = if (preset.isLightCover) Color(0xFF5A564E) else Color(0xFFC9C4BA)
 
@@ -226,64 +305,29 @@ private fun FrontBookCoverSurface(
                     colors = listOf(preset.topColor, preset.bottomColor)
                 )
             )
-            .border(1.dp, preset.accentColor.copy(alpha = 0.28f), shape)
+            .border(
+                width = 0.9.dp,
+                color = if (coverFile != null) Color.White.copy(alpha = 0.14f) else preset.accentColor.copy(alpha = 0.28f),
+                shape = shape
+            )
     ) {
         if (coverFile != null) {
-            AsyncImage(
-                model = coverFile,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.08f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.78f)
-                            )
-                        )
-                    )
-            )
-            if (!compact) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 10.dp, bottom = 12.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = title.ifBlank { "رواية بدون عنوان" },
-                        color = Color(0xFFF5F1EA),
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (author.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = author,
-                            color = Color(0xFFD6D1C7),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+            // Render user's custom cover artwork clean, vibrant, and completely unobstructed
+            key(coverImagePath) {
+                AsyncImage(
+                    model = coverFile,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         } else {
+            // Editorial Typographic Hardcover when no custom image is set
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = if (compact) 10.dp else 18.dp,
+                        start = if (compact) 11.dp else 18.dp,
                         end = if (compact) 8.dp else 14.dp,
                         top = if (compact) 10.dp else 16.dp,
                         bottom = if (compact) 10.dp else 16.dp
@@ -366,7 +410,7 @@ private fun FrontBookCoverSurface(
             }
         }
 
-        // Embossed spine hinge + subtle directional 3D studio light sheen
+        // Physical embossed bookbinding spine hinge crease (on start edge = right in Arabic RTL)
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -375,25 +419,33 @@ private fun FrontBookCoverSurface(
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.42f),
-                            Color.White.copy(alpha = 0.16f),
-                            Color.Black.copy(alpha = 0.24f),
+                            Color.Black.copy(alpha = 0.44f),
+                            Color.White.copy(alpha = 0.18f),
+                            Color.Black.copy(alpha = 0.28f),
                             Color.Transparent
                         )
                     )
                 )
         )
 
+        // Crisp fore-edge bevel highlight + studio directional gloss when 3D is enabled
         if (is3D) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(2.dp)
+                    .background(Color.White.copy(alpha = 0.22f))
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.12f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.16f)
+                            colorStops = arrayOf(
+                                0.0f to Color.White.copy(alpha = (0.14f + sheenShift * 0.06f).coerceIn(0.04f, 0.22f)),
+                                0.42f to Color.Transparent,
+                                1.0f to Color.Black.copy(alpha = 0.18f)
                             )
                         )
                     )
