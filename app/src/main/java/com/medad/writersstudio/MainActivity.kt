@@ -183,8 +183,8 @@ fun MiraxStudioRoot(
                     errorMessage = onlineError,
                     onBack = { navController.popBackStack() },
                     onRefresh = { viewModel.refreshOnlineNovels() },
-                    onSaveServerConfig = { url, anonKey, onComplete ->
-                        viewModel.saveAndTestOnlineServer(url, anonKey, onComplete)
+                    onCheckServerHealth = { onComplete ->
+                        viewModel.checkOnlineServerHealth(onComplete)
                     },
                     onSignUp = { email, password, penName, onComplete ->
                         viewModel.signUpOnline(email, password, penName, onComplete)
@@ -199,8 +199,8 @@ fun MiraxStudioRoot(
                     onUnpublishNovel = { novel, onComplete ->
                         viewModel.unpublishNovelOnline(novel, onComplete)
                     },
-                    onLoadDetails = { novelId, onChapters, onComments ->
-                        viewModel.loadOnlineNovelDetails(novelId, onChapters, onComments)
+                    onLoadDetails = { novelId, onResult ->
+                        viewModel.loadOnlineNovelDetails(novelId, onResult)
                     },
                     onPostComment = { novelId, body, onComplete ->
                         viewModel.postOnlineComment(novelId, body, onComplete)

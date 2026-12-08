@@ -27,20 +27,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Comment
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Comment
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TextDecrease
@@ -91,6 +90,7 @@ import com.medad.writersstudio.data.OnlineAuthResult
 import com.medad.writersstudio.data.OnlineChapter
 import com.medad.writersstudio.data.OnlineComment
 import com.medad.writersstudio.data.OnlineNovel
+import com.medad.writersstudio.data.OnlineNovelDetails
 import com.medad.writersstudio.data.StudioDatabase
 import com.medad.writersstudio.ui.components.BookCoverArt
 import com.medad.writersstudio.ui.components.editorialChipColors
@@ -106,7 +106,7 @@ fun OnlinePublishingScreen(
     errorMessage: String?,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onSaveServerConfig: (url: String, anonKey: String, onComplete: (Result<Int>) -> Unit) -> Unit,
+    onCheckServerHealth: (onComplete: (Result<Int>) -> Unit) -> Unit,
     onSignUp: (email: String, password: String, penName: String, onComplete: (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignIn: (email: String, password: String, onComplete: (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignOut: () -> Unit,
@@ -117,27 +117,20 @@ fun OnlinePublishingScreen(
         onComplete: (Result<Unit>) -> Unit
     ) -> Unit,
     onUnpublishNovel: (novel: Novel, onComplete: (Result<Unit>) -> Unit) -> Unit,
-    onLoadDetails: (
-        novelId: String,
-        onChapters: (Result<List<OnlineChapter>>) -> Unit,
-        onComments: (Result<List<OnlineComment>>) -> Unit
-    ) -> Unit,
+    onLoadDetails: (novelId: String, onResult: (Result<OnlineNovelDetails>) -> Unit) -> Unit,
     onPostComment: (novelId: String, body: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onLikeNovel: (novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit
 ) {
     val colors = MiraxTheme.colors
     val settings = db.settings
-    val isServerConfigured = settings.supabaseUrl.startsWith("http") && settings.supabaseAnonKey.length > 20
     val isSignedIn = settings.onlineAccessToken.isNotBlank() && settings.onlineUserId.isNotBlank()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var readingNovel by remember { mutableStateOf<OnlineNovel?>(null) }
     var publishingNovel by remember { mutableStateOf<Novel?>(null) }
 
-    LaunchedEffect(isServerConfigured) {
-        if (isServerConfigured) {
-            onRefresh()
-        }
+    LaunchedEffect(Unit) {
+        onRefresh()
     }
 
     Scaffold(
@@ -183,14 +176,13 @@ fun OnlinePublishingScreen(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (isServerConfigured) colors.sage else colors.inkSecondary)
+                                    .background(if (errorMessage == null) colors.sage else colors.danger)
                             )
                             Text(
-                                text = if (isServerConfigured) {
-                                    if (isSignedIn) "متصل · ${settings.onlinePenName.ifBlank { settings.onlineUserEmail }}"
-                                    else "متصل · تصفّح كزائر"
+                                text = if (isSignedIn) {
+                                    "سيرفر ميراكس · ${settings.onlinePenName.ifBlank { settings.onlineUserEmail }}"
                                 } else {
-                                    "السيرفر غير مربوط بعد"
+                                    "سيرفر ميراكس متصل · تصفّح كزائر"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkSecondary,
@@ -201,18 +193,18 @@ fun OnlinePublishingScreen(
                     }
                 }
 
-                IconButton(onClick = onRefresh, enabled = isServerConfigured && !isLoading) {
+                IconButton(onClick = onRefresh, enabled = !isLoading) {
                     Icon(
                         Icons.Outlined.Refresh,
                         contentDescription = "تحديث المكتبة الأونلاين",
-                        tint = if (isServerConfigured) colors.inkPrimary else colors.inkSecondary.copy(alpha = 0.4f),
+                        tint = colors.inkPrimary,
                         modifier = Modifier.size(MiraxIconSize.Md)
                     )
                 }
             }
 
-            // 3-Segment Section Switcher (Discover / My Publications / Account & Server)
-            val tabs = listOf("اكتشف", "منشوراتي", "السيرفر والحساب")
+            // 3-Segment Section Switcher (Discover / My Publications / Account)
+            val tabs = listOf("اكتشف", "منشوراتي", "حسابي")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -251,29 +243,26 @@ fun OnlinePublishingScreen(
 
             when (selectedTab) {
                 0 -> DiscoverOnlineTab(
-                    isServerConfigured = isServerConfigured,
                     onlineNovels = onlineNovels,
                     isLoading = isLoading,
                     errorMessage = errorMessage,
-                    onGoToServerSetup = { selectedTab = 2 },
+                    onGoToPublish = { selectedTab = 1 },
                     onRefresh = onRefresh,
                     onOpenNovel = { readingNovel = it }
                 )
 
                 1 -> MyPublicationsTab(
                     localNovels = db.novels,
-                    isServerConfigured = isServerConfigured,
                     isSignedIn = isSignedIn,
                     onGoToAccount = { selectedTab = 2 },
                     onOpenPublishDialog = { publishingNovel = it },
                     onUnpublish = onUnpublishNovel
                 )
 
-                else -> ServerAndAccountTab(
+                else -> AccountAndCloudTab(
                     settings = settings,
-                    isServerConfigured = isServerConfigured,
                     isSignedIn = isSignedIn,
-                    onSaveServerConfig = onSaveServerConfig,
+                    onCheckServerHealth = onCheckServerHealth,
                     onSignUp = onSignUp,
                     onSignIn = onSignIn,
                     onSignOut = onSignOut
@@ -306,60 +295,16 @@ fun OnlinePublishingScreen(
 
 @Composable
 private fun DiscoverOnlineTab(
-    isServerConfigured: Boolean,
     onlineNovels: List<OnlineNovel>,
     isLoading: Boolean,
     errorMessage: String?,
-    onGoToServerSetup: () -> Unit,
+    onGoToPublish: () -> Unit,
     onRefresh: () -> Unit,
     onOpenNovel: (OnlineNovel) -> Unit
 ) {
     val colors = MiraxTheme.colors
     var query by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("الكل") }
-
-    if (!isServerConfigured) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.ribbonSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Outlined.Public, contentDescription = null, tint = colors.ribbon, modifier = Modifier.size(MiraxIconSize.Lg))
-            }
-            Text(
-                text = "مكتبة النشر الأونلاين جاهزة للربط",
-                style = MaterialTheme.typography.headlineSmall,
-                color = colors.inkPrimary
-            )
-            Text(
-                text = "اربط التطبيق بمشروع Supabase المجاني الخاص بك لتفتح قسم النشر والقراءة للجميع: رفع الروايات والفصول، الأغلفة، المشاهدات، الإعجابات، وتعليقات القرّاء.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.inkSecondary
-            )
-            Button(
-                onClick = onGoToServerSetup,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Icon(Icons.Outlined.Dns, contentDescription = null, modifier = Modifier.size(MiraxIconSize.Md))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("إعداد السيرفر المجاني (Supabase)", style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        return
-    }
 
     val filtered = remember(onlineNovels, query, selectedGenre) {
         onlineNovels.filter { n ->
@@ -440,23 +385,35 @@ private fun DiscoverOnlineTab(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(vertical = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = if (onlineNovels.isEmpty()) "لا توجد روايات منشورة بعد" else "لا توجد نتائج مطابقة",
+                        text = if (onlineNovels.isEmpty()) "مكتبة ميراكس الأونلاين بانتظار أول رواية" else "لا توجد نتائج مطابقة",
                         style = MaterialTheme.typography.titleLarge,
                         color = colors.inkPrimary
                     )
                     Text(
                         text = if (onlineNovels.isEmpty()) {
-                            "كن أول كاتب ينشر روايته من تبويب «منشوراتي» ليقرأها الجميع."
+                            "السيرفر متصل وجاهز! انشر روايتك الأولى الآن من تبويب «منشوراتي» لتظهر هنا لكل قرّاء التطبيق."
                         } else {
                             "جرّب تغيير التصنيف أو كلمة البحث."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.inkSecondary
                     )
+                    if (onlineNovels.isEmpty()) {
+                        Button(
+                            onClick = onGoToPublish,
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.CloudUpload, null, modifier = Modifier.size(MiraxIconSize.Sm))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("انشر روايتك الأولى الآن", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
             }
         } else {
@@ -569,7 +526,6 @@ private fun OnlineNovelListCard(
 @Composable
 private fun MyPublicationsTab(
     localNovels: List<Novel>,
-    isServerConfigured: Boolean,
     isSignedIn: Boolean,
     onGoToAccount: () -> Unit,
     onOpenPublishDialog: (Novel) -> Unit,
@@ -578,7 +534,7 @@ private fun MyPublicationsTab(
     val colors = MiraxTheme.colors
     var feedback by remember { mutableStateOf<String?>(null) }
 
-    if (!isServerConfigured || !isSignedIn) {
+    if (!isSignedIn) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -587,16 +543,12 @@ private fun MyPublicationsTab(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (!isServerConfigured) "اربط السيرفر أولاً" else "سجّل الدخول للنشر",
+                text = "أنشئ حساب كاتب مجاني للنشر",
                 style = MaterialTheme.typography.headlineSmall,
                 color = colors.inkPrimary
             )
             Text(
-                text = if (!isServerConfigured) {
-                    "أضف بيانات مشروع Supabase المجاني من تبويب «السيرفر والحساب» لتبدأ بنشر رواياتك."
-                } else {
-                    "أنشئ حساب كاتب مجاني أو سجّل الدخول لتتمكن من نشر رواياتك وحماية حقوق تعديلها وحذفها."
-                },
+                text = "سجّل دخولك أو أنشئ حساباً باسم قلمك (Pen Name) لتنشر رواياتك وفصولك مباشرة على سيرفر ميراكس السحابي مع حفظ حقوق التعديل والحذف لك وحدك.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.inkSecondary
             )
@@ -608,7 +560,9 @@ private fun MyPublicationsTab(
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text("الانتقال إلى السيرفر والحساب", style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Outlined.PersonOutline, null, modifier = Modifier.size(MiraxIconSize.Md))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("الانتقال إلى حسابي", style = MaterialTheme.typography.labelLarge)
             }
         }
         return
@@ -748,29 +702,26 @@ private fun MyPublicationsTab(
 }
 
 @Composable
-private fun ServerAndAccountTab(
+private fun AccountAndCloudTab(
     settings: com.medad.writersstudio.data.StudioSettings,
-    isServerConfigured: Boolean,
     isSignedIn: Boolean,
-    onSaveServerConfig: (String, String, (Result<Int>) -> Unit) -> Unit,
+    onCheckServerHealth: ((Result<Int>) -> Unit) -> Unit,
     onSignUp: (String, String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignIn: (String, String, (Result<OnlineAuthResult>) -> Unit) -> Unit,
     onSignOut: () -> Unit
 ) {
     val colors = MiraxTheme.colors
-    var urlText by remember(settings.supabaseUrl) { mutableStateOf(settings.supabaseUrl) }
-    var keyText by remember(settings.supabaseAnonKey) { mutableStateOf(settings.supabaseAnonKey) }
-    var serverBusy by remember { mutableStateOf(false) }
-    var serverMsg by remember { mutableStateOf<String?>(null) }
-    var serverErr by remember { mutableStateOf(false) }
-
-    var isSignUpMode by remember { mutableStateOf(false) }
+    var isSignUpMode by remember { mutableStateOf(true) }
     var email by remember { mutableStateOf(settings.onlineUserEmail) }
     var password by remember { mutableStateOf("") }
     var penName by remember { mutableStateOf(settings.onlinePenName) }
     var authBusy by remember { mutableStateOf(false) }
     var authMsg by remember { mutableStateOf<String?>(null) }
     var authErr by remember { mutableStateOf(false) }
+
+    var healthBusy by remember { mutableStateOf(false) }
+    var healthMsg by remember { mutableStateOf<String?>(null) }
+    var healthErr by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -802,7 +753,7 @@ private fun ServerAndAccountTab(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().height(46.dp)
                     ) {
-                        Icon(Icons.Outlined.Logout, null, tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
+                        Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("تسجيل الخروج", color = colors.danger)
                     }
@@ -849,13 +800,9 @@ private fun ServerAndAccountTab(
                             if (isSignUpMode) {
                                 onSignUp(email, password, penName) { res ->
                                     authBusy = false
-                                    res.onSuccess { auth ->
+                                    res.onSuccess {
                                         authErr = false
-                                        authMsg = if (auth.requiresEmailConfirm) {
-                                            "تم إنشاء الحساب! افحص بريدك لتأكيد التسجيل ثم سجّل الدخول."
-                                        } else {
-                                            "تم إنشاء الحساب وتسجيل الدخول بنجاح."
-                                        }
+                                        authMsg = "تم إنشاء حسابك وتسجيل الدخول بنجاح! يمكنك الآن نشر رواياتك."
                                     }.onFailure { err ->
                                         authErr = true
                                         authMsg = err.message ?: "تعذّر إنشاء الحساب."
@@ -874,7 +821,7 @@ private fun ServerAndAccountTab(
                                 }
                             }
                         },
-                        enabled = isServerConfigured && email.isNotBlank() && password.length >= 6 && !authBusy,
+                        enabled = email.isNotBlank() && password.length >= 6 && !authBusy,
                         colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
@@ -902,75 +849,50 @@ private fun ServerAndAccountTab(
             }
         }
 
-        // 2. Free Supabase Server Configuration Card
+        // 2. Live Mirax Cloud Server Status Card
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.hairline),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Dns, null, tint = colors.cobalt, modifier = Modifier.size(MiraxIconSize.Md))
-                    Text("إعداد السيرفر المجاني (Supabase)", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
+                    Icon(Icons.Outlined.Dns, null, tint = colors.sage, modifier = Modifier.size(MiraxIconSize.Md))
+                    Text("سيرفر ميراكس السحابي", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
                 }
-
                 Text(
-                    text = "1) أنشئ مشروعاً مجانياً على supabase.com\n2) انسخ ملف supabase_schema.sql في SQL Editor واضغط Run\n3) الصق Project URL و Anon Public Key هنا:",
+                    text = "التطبيق مربوط تلقائياً بسيرفر ميراكس السحابي المجاني — لا تحتاج لإدخال أي مفاتيح أو إعدادات يدوية.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.inkSecondary
                 )
-
-                OutlinedTextField(
-                    value = urlText,
-                    onValueChange = { urlText = it },
-                    label = { Text("Supabase Project URL") },
-                    placeholder = { Text("https://xxxxx.supabase.co", color = colors.inkSecondary.copy(alpha = 0.6f)) },
-                    singleLine = true,
-                    colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = keyText,
-                    onValueChange = { keyText = it },
-                    label = { Text("Anon Public Key") },
-                    minLines = 2,
-                    maxLines = 3,
-                    colors = editorialTextFieldColors(),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (serverMsg != null) {
-                    StatusStrip(text = serverMsg!!, isError = serverErr)
+                if (healthMsg != null) {
+                    StatusStrip(text = healthMsg!!, isError = healthErr)
                 }
-
-                Button(
+                OutlinedButton(
                     onClick = {
-                        serverBusy = true
-                        serverMsg = null
-                        onSaveServerConfig(urlText, keyText) { res ->
-                            serverBusy = false
-                            res.onSuccess {
-                                serverErr = false
-                                serverMsg = "تم الاتصال بسيرفر Supabase بنجاح! يمكنك الآن التصفح والنشر."
+                        healthBusy = true
+                        healthMsg = null
+                        onCheckServerHealth { res ->
+                            healthBusy = false
+                            res.onSuccess { count ->
+                                healthErr = false
+                                healthMsg = "السيرفر متصل ويعمل بكفاءة الآن ($count روايات منشورة)."
                             }.onFailure { err ->
-                                serverErr = true
-                                serverMsg = err.message ?: "تعذّر الاتصال بالسيرفر."
+                                healthErr = true
+                                healthMsg = err.message ?: "تعذّر الوصول للسيرفر."
                             }
                         }
                     },
-                    enabled = urlText.isNotBlank() && keyText.isNotBlank() && !serverBusy,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.cobalt, contentColor = colors.onRibbon),
+                    enabled = !healthBusy,
+                    border = BorderStroke(1.dp, colors.hairline),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
                 ) {
-                    if (serverBusy) {
-                        CircularProgressIndicator(color = colors.onRibbon, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    if (healthBusy) {
+                        CircularProgressIndicator(color = colors.ribbon, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     } else {
-                        Text("حفظ واختبار الاتصال بالسيرفر", style = MaterialTheme.typography.labelLarge)
+                        Text("اختبار الاتصال بالسيرفر الآن", color = colors.inkPrimary)
                     }
                 }
             }
@@ -1015,7 +937,14 @@ private fun PublishNovelDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("نشر «${novel.title}» أونلاين", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = "نشر «${novel.title}» أونلاين",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.inkPrimary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     IconButton(onClick = { if (!busy) onDismiss() }) {
                         Icon(Icons.Outlined.Close, contentDescription = "إغلاق", tint = colors.inkSecondary)
                     }
@@ -1077,7 +1006,7 @@ private fun PublishNovelDialog(
                         border = BorderStroke(1.dp, colors.hairline),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("إلغاء", color = colors.inkSecondary) }
+                    ) { Text("إغلاق", color = colors.inkSecondary) }
                     Button(
                         onClick = {
                             busy = true
@@ -1114,11 +1043,7 @@ private fun PublishNovelDialog(
 private fun OnlineNovelReaderDialog(
     novel: OnlineNovel,
     isSignedIn: Boolean,
-    onLoadDetails: (
-        novelId: String,
-        onChapters: (Result<List<OnlineChapter>>) -> Unit,
-        onComments: (Result<List<OnlineComment>>) -> Unit
-    ) -> Unit,
+    onLoadDetails: (novelId: String, onResult: (Result<OnlineNovelDetails>) -> Unit) -> Unit,
     onPostComment: (novelId: String, body: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onLike: (novelId: String, onComplete: (Result<Unit>) -> Unit) -> Unit,
     onDismiss: () -> Unit
@@ -1136,16 +1061,13 @@ private fun OnlineNovelReaderDialog(
 
     fun reload() {
         loading = true
-        onLoadDetails(
-            novel.id,
-            { res ->
-                loading = false
-                res.onSuccess { chapters = it }
-            },
-            { res ->
-                res.onSuccess { comments = it }
+        onLoadDetails(novel.id) { res ->
+            loading = false
+            res.onSuccess { details ->
+                chapters = details.chapters
+                comments = details.comments
             }
-        )
+        }
     }
 
     LaunchedEffect(novel.id) { reload() }
@@ -1160,7 +1082,6 @@ private fun OnlineNovelReaderDialog(
                     .fillMaxSize()
                     .imePadding()
             ) {
-                // Top Reader Bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1236,7 +1157,6 @@ private fun OnlineNovelReaderDialog(
 
                         HorizontalDivider(color = colors.hairline)
 
-                        // Like & Stats Bar
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1258,12 +1178,11 @@ private fun OnlineNovelReaderDialog(
                                 Text("إعجاب ($likesCount)", color = colors.inkPrimary)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Outlined.Comment, null, tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Sm))
+                                Icon(Icons.AutoMirrored.Outlined.Comment, null, tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Sm))
                                 Text("${comments.size} تعليقات", style = MaterialTheme.typography.labelLarge, color = colors.inkSecondary)
                             }
                         }
 
-                        // Comments Section
                         if (isSignedIn) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1299,7 +1218,7 @@ private fun OnlineNovelReaderDialog(
                             }
                         } else {
                             Text(
-                                text = "سجّل الدخول من تبويب «السيرفر والحساب» لإضافة تعليقك.",
+                                text = "سجّل الدخول من تبويب «حسابي» لإضافة تعليقك.",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.inkSecondary
                             )
