@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.medad.writersstudio.data.Chapter
 import com.medad.writersstudio.data.CharacterCard
+import com.medad.writersstudio.data.CharacterChemistry
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.PlotNote
 import com.medad.writersstudio.data.StudioDatabase
@@ -297,7 +298,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         motivation: String,
         relationships: String,
         notes: String,
-        avatarPath: String?
+        avatarPath: String?,
+        magicSystem: String,
+        powerAffinity: String,
+        powerRank: String,
+        powerLevel: Int,
+        signatureAbilities: String,
+        powerWeakness: String
     ) {
         updateAndPersist { current ->
             val updated = current.novels.map { novel ->
@@ -311,7 +318,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                                 motivation = motivation.trim(),
                                 relationships = relationships.trim(),
                                 notes = notes.trim(),
-                                avatarPath = avatarPath
+                                avatarPath = avatarPath,
+                                magicSystem = magicSystem.trim(),
+                                powerAffinity = powerAffinity.trim(),
+                                powerRank = powerRank.trim(),
+                                powerLevel = powerLevel.coerceIn(0, 100),
+                                signatureAbilities = signatureAbilities.trim(),
+                                powerWeakness = powerWeakness.trim()
                             ) else c
                         }
                     } else {
@@ -322,7 +335,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             motivation = motivation.trim(),
                             relationships = relationships.trim(),
                             notes = notes.trim(),
-                            avatarPath = avatarPath
+                            avatarPath = avatarPath,
+                            magicSystem = magicSystem.trim(),
+                            powerAffinity = powerAffinity.trim(),
+                            powerRank = powerRank.trim(),
+                            powerLevel = powerLevel.coerceIn(0, 100),
+                            signatureAbilities = signatureAbilities.trim(),
+                            powerWeakness = powerWeakness.trim()
                         )
                     }
                     novel.copy(characters = updatedChars, updatedAt = System.currentTimeMillis())
@@ -338,6 +357,67 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 if (novel.id == novelId) {
                     novel.copy(
                         characters = novel.characters.filterNot { it.id == characterId },
+                        characterChemistries = novel.characterChemistries.filterNot {
+                            it.characterAId == characterId || it.characterBId == characterId
+                        },
+                        updatedAt = System.currentTimeMillis()
+                    )
+                } else novel
+            })
+        }
+    }
+
+    fun saveCharacterChemistry(
+        novelId: String,
+        existingId: String? = null,
+        characterAId: String,
+        characterBId: String,
+        bondType: String,
+        harmonyScore: Int,
+        dynamicNote: String
+    ) {
+        if (characterAId == characterBId) return
+        updateAndPersist { current ->
+            current.copy(novels = current.novels.map { novel ->
+                if (novel.id == novelId) {
+                    val existingMatch = existingId?.let { id ->
+                        novel.characterChemistries.firstOrNull { it.id == id }
+                    } ?: novel.characterChemistries.firstOrNull {
+                        (it.characterAId == characterAId && it.characterBId == characterBId) ||
+                            (it.characterAId == characterBId && it.characterBId == characterAId)
+                    }
+
+                    val updatedBonds = if (existingMatch != null) {
+                        novel.characterChemistries.map { b ->
+                            if (b.id == existingMatch.id) b.copy(
+                                characterAId = characterAId,
+                                characterBId = characterBId,
+                                bondType = bondType,
+                                harmonyScore = harmonyScore.coerceIn(10, 100),
+                                dynamicNote = dynamicNote.trim()
+                            ) else b
+                        }
+                    } else {
+                        novel.characterChemistries + CharacterChemistry(
+                            characterAId = characterAId,
+                            characterBId = characterBId,
+                            bondType = bondType,
+                            harmonyScore = harmonyScore.coerceIn(10, 100),
+                            dynamicNote = dynamicNote.trim()
+                        )
+                    }
+                    novel.copy(characterChemistries = updatedBonds, updatedAt = System.currentTimeMillis())
+                } else novel
+            })
+        }
+    }
+
+    fun deleteCharacterChemistry(novelId: String, chemistryId: String) {
+        updateAndPersist { current ->
+            current.copy(novels = current.novels.map { novel ->
+                if (novel.id == novelId) {
+                    novel.copy(
+                        characterChemistries = novel.characterChemistries.filterNot { it.id == chemistryId },
                         updatedAt = System.currentTimeMillis()
                     )
                 } else novel

@@ -191,13 +191,35 @@ fun MiraxStudioRoot(
                     onExportText = {
                         viewModel.exportNovelAsText(novel) { intent -> context.startActivity(intent) }
                     },
-                    onSaveCharacter = { existingId, name, role, appearance, motivation, relationships, notes, avatarPath ->
+                    onSaveCharacter = { existingId, name, role, appearance, motivation, relationships, notes, avatarPath, magicSystem, powerAffinity, powerRank, powerLevel, signatureAbilities, powerWeakness ->
                         viewModel.saveCharacter(
-                            novelId, existingId, name, role, appearance, motivation, relationships, notes, avatarPath
+                            novelId,
+                            existingId,
+                            name,
+                            role,
+                            appearance,
+                            motivation,
+                            relationships,
+                            notes,
+                            avatarPath,
+                            magicSystem,
+                            powerAffinity,
+                            powerRank,
+                            powerLevel,
+                            signatureAbilities,
+                            powerWeakness
                         )
                     },
                     onDeleteCharacter = { charId ->
                         viewModel.deleteCharacter(novelId, charId)
+                    },
+                    onSaveChemistry = { existingId, charAId, charBId, bondType, harmonyScore, dynamicNote ->
+                        viewModel.saveCharacterChemistry(
+                            novelId, existingId, charAId, charBId, bondType, harmonyScore, dynamicNote
+                        )
+                    },
+                    onDeleteChemistry = { chemistryId ->
+                        viewModel.deleteCharacterChemistry(novelId, chemistryId)
                     },
                     onSaveWorldEntry = { existingId, title, category, description, imagePath ->
                         viewModel.saveWorldEntry(novelId, existingId, title, category, description, imagePath)

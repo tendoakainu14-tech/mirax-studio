@@ -886,10 +886,29 @@ fun ChapterEditorScreen(
                                 item { Text("لا توجد شخصيات مضافة.", style = MaterialTheme.typography.bodyMedium, color = appColors.inkSecondary) }
                             } else {
                                 items(novel.characters) { c ->
+                                    val partners = novel.characterChemistries.mapNotNull { bond ->
+                                        val pid = when {
+                                            bond.characterAId == c.id -> bond.characterBId
+                                            bond.characterBId == c.id -> bond.characterAId
+                                            else -> null
+                                        }
+                                        val p = pid?.let { id -> novel.characters.firstOrNull { it.id == id } }
+                                        if (p != null) "${p.name} (${bond.bondType} ${bond.harmonyScore}%)" else null
+                                    }
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text("${c.name} — ${c.role}", style = MaterialTheme.typography.titleMedium, color = appColors.inkPrimary)
+                                        if (c.magicSystem.isNotBlank()) {
+                                            Text(
+                                                text = "القوة: ${c.magicSystem}" +
+                                                    (if (c.powerAffinity.isNotBlank()) " (${c.powerAffinity})" else "") +
+                                                    (if (c.powerLevel > 0) " • ${c.powerLevel}%" else ""),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = appColors.cobalt
+                                            )
+                                        }
+                                        if (c.signatureAbilities.isNotBlank()) Text("القدرات: ${c.signatureAbilities}", style = MaterialTheme.typography.bodyMedium, color = appColors.inkSecondary)
                                         if (c.motivation.isNotBlank()) Text("الدافع: ${c.motivation}", style = MaterialTheme.typography.bodyMedium, color = appColors.inkSecondary)
-                                        if (c.relationships.isNotBlank()) Text("العلاقات: ${c.relationships}", style = MaterialTheme.typography.bodyMedium, color = appColors.cobalt)
+                                        if (partners.isNotEmpty()) Text("الكيميا: ${partners.joinToString(" ، ")}", style = MaterialTheme.typography.labelMedium, color = appColors.ribbon)
                                         if (c.notes.isNotBlank()) Text(c.notes, style = MaterialTheme.typography.bodyMedium, color = appColors.inkSecondary)
                                         Spacer(modifier = Modifier.height(6.dp))
                                         HorizontalDivider(color = appColors.hairline)

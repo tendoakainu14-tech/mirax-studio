@@ -44,6 +44,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -51,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,10 +75,13 @@ import coil.compose.AsyncImage
 import com.medad.writersstudio.data.CHARACTER_ROLES
 import com.medad.writersstudio.data.CharacterCard
 import com.medad.writersstudio.data.CoverPreset
+import com.medad.writersstudio.data.MAGIC_POWER_SYSTEMS
 import com.medad.writersstudio.data.NOVEL_GENRES
 import com.medad.writersstudio.data.NOVEL_STATUSES
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.PLOT_STAGES
+import com.medad.writersstudio.data.POWER_AFFINITIES
+import com.medad.writersstudio.data.POWER_RANKS
 import com.medad.writersstudio.data.PlotNote
 import com.medad.writersstudio.data.WORLD_CATEGORIES
 import com.medad.writersstudio.data.WorldEntry
@@ -86,6 +92,7 @@ import com.medad.writersstudio.ui.theme.MiraxIconSize
 import com.medad.writersstudio.ui.theme.MiraxTheme
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.roundToInt
 
 @Composable
 fun editorialTextFieldColors() = OutlinedTextFieldDefaults.colors(
@@ -465,7 +472,13 @@ fun CharacterEditorDialog(
         motivation: String,
         relationships: String,
         notes: String,
-        avatarPath: String?
+        avatarPath: String?,
+        magicSystem: String,
+        powerAffinity: String,
+        powerRank: String,
+        powerLevel: Int,
+        signatureAbilities: String,
+        powerWeakness: String
     ) -> Unit
 ) {
     val colors = MiraxTheme.colors
@@ -476,6 +489,21 @@ fun CharacterEditorDialog(
     var relationships by remember { mutableStateOf(existing?.relationships ?: "") }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var avatarPath by remember { mutableStateOf(existing?.avatarPath) }
+
+    // Magic & Power System State
+    val initialSystem = existing?.magicSystem?.takeIf { it.isNotBlank() } ?: MAGIC_POWER_SYSTEMS.first()
+    val isPredefined = MAGIC_POWER_SYSTEMS.contains(initialSystem)
+    var selectedMagicOption by remember {
+        mutableStateOf(if (isPredefined) initialSystem else "نظام مخصّص")
+    }
+    var customMagicSystem by remember {
+        mutableStateOf(if (isPredefined) "" else initialSystem)
+    }
+    var powerAffinity by remember { mutableStateOf(existing?.powerAffinity ?: "") }
+    var powerRank by remember { mutableStateOf(existing?.powerRank ?: "") }
+    var powerLevel by remember { mutableFloatStateOf((existing?.powerLevel ?: 0).toFloat()) }
+    var signatureAbilities by remember { mutableStateOf(existing?.signatureAbilities ?: "") }
+    var powerWeakness by remember { mutableStateOf(existing?.powerWeakness ?: "") }
 
     val scope = rememberCoroutineScope()
     val avatarPicker = rememberLauncherForActivityResult(
@@ -489,8 +517,14 @@ fun CharacterEditorDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
             shape = RoundedCornerShape(14.dp),
             color = colors.surfaceElevated,
             border = BorderStroke(1.dp, colors.hairline)
@@ -500,42 +534,37 @@ fun CharacterEditorDialog(
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp)
             ) {
-                Text(
-                    text = if (existing == null) "شخصية جديدة" else "تحرير الشخصية",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.inkPrimary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (existing == null) "ملف شخصية جديدة" else "تحرير ملف الشخصية",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.inkPrimary
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Outlined.Close, contentDescription = "إغلاق", tint = colors.inkSecondary)
+                    }
+                }
+                HorizontalDivider(color = colors.hairline)
                 Spacer(modifier = Modifier.height(14.dp))
 
+                // Dossier Portrait Picker
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    val avatarFile = avatarPath?.let { File(it) }?.takeIf { it.exists() }
                     Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(colors.surface)
-                            .border(1.dp, colors.hairline, CircleShape)
-                            .clickable {
-                                avatarPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (avatarFile != null) {
-                            AsyncImage(
-                                model = avatarFile,
-                                contentDescription = name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(56.dp)
+                        modifier = Modifier.clickable {
+                            avatarPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
-                        } else {
-                            Icon(Icons.Outlined.PersonOutline, null, tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Lg))
                         }
+                    ) {
+                        DossierPortraitPlate(name = name, avatarPath = avatarPath, sizeDp = 60)
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
@@ -612,11 +641,143 @@ fun CharacterEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = colors.hairline)
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // === Magic & Power System Section ===
+                Text("نظام القوة والسحر (Power System)", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "اختر نظام السحر أو الطاقة الذي تعتمد عليه الشخصية (بما فيها المانا والأنظمة الشهيرة).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MAGIC_POWER_SYSTEMS.forEach { sys ->
+                        FilterChip(
+                            selected = selectedMagicOption == sys,
+                            onClick = {
+                                selectedMagicOption = sys
+                                if (sys != "بدون سحر" && powerLevel == 0f) {
+                                    powerLevel = 60f
+                                }
+                            },
+                            label = { Text(sys, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
+                        )
+                    }
+                }
+
+                if (selectedMagicOption == "نظام مخصّص") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = customMagicSystem,
+                        onValueChange = { customMagicSystem = it },
+                        label = { Text("اسم نظام السحر أو القوة المخصّص") },
+                        singleLine = true,
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (selectedMagicOption != "بدون سحر") {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("العنصر أو الانتماء (Affinity)", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        POWER_AFFINITIES.forEach { aff ->
+                            FilterChip(
+                                selected = powerAffinity == aff,
+                                onClick = { powerAffinity = if (powerAffinity == aff) "" else aff },
+                                label = { Text(aff, style = MaterialTheme.typography.labelMedium) },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = editorialChipColors()
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = powerAffinity,
+                        onValueChange = { powerAffinity = it },
+                        label = { Text("أو اكتب انتماءً / عنصراً مخصّصاً") },
+                        singleLine = true,
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("الرتبة أو المستوى", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        POWER_RANKS.forEach { rk ->
+                            FilterChip(
+                                selected = powerRank == rk,
+                                onClick = { powerRank = if (powerRank == rk) "" else rk },
+                                label = { Text(rk, style = MaterialTheme.typography.labelMedium) },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = editorialChipColors()
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("مقياس القوة / التحكم", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
+                        Text("${powerLevel.roundToInt()}%", style = MaterialTheme.typography.labelLarge, color = colors.cobalt)
+                    }
+                    Slider(
+                        value = powerLevel,
+                        onValueChange = { powerLevel = it },
+                        valueRange = 0f..100f,
+                        colors = SliderDefaults.colors(thumbColor = colors.cobalt, activeTrackColor = colors.cobalt)
+                    )
+
+                    OutlinedTextField(
+                        value = signatureAbilities,
+                        onValueChange = { signatureAbilities = it },
+                        label = { Text("التعاويذ والقدرات المميّزة") },
+                        minLines = 2,
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = powerWeakness,
+                        onValueChange = { powerWeakness = it },
+                        label = { Text("ثمن القوة أو نقطة الضعف") },
+                        singleLine = true,
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = colors.hairline)
+                Spacer(modifier = Modifier.height(12.dp))
+
                 OutlinedTextField(
                     value = relationships,
                     onValueChange = { relationships = it },
-                    label = { Text("العلاقات مع الشخصيات الأخرى") },
+                    label = { Text("ملاحظات عامة عن العلاقات") },
                     colors = editorialTextFieldColors(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -644,14 +805,33 @@ fun CharacterEditorDialog(
                     Button(
                         onClick = {
                             if (name.isNotBlank()) {
-                                onSave(name, role, appearance, motivation, relationships, notes, avatarPath)
+                                val resolvedMagic = when (selectedMagicOption) {
+                                    "بدون سحر" -> ""
+                                    "نظام مخصّص" -> customMagicSystem.trim()
+                                    else -> selectedMagicOption
+                                }
+                                onSave(
+                                    name,
+                                    role,
+                                    appearance,
+                                    motivation,
+                                    relationships,
+                                    notes,
+                                    avatarPath,
+                                    resolvedMagic,
+                                    if (resolvedMagic.isEmpty()) "" else powerAffinity,
+                                    if (resolvedMagic.isEmpty()) "" else powerRank,
+                                    if (resolvedMagic.isEmpty()) 0 else powerLevel.roundToInt(),
+                                    if (resolvedMagic.isEmpty()) "" else signatureAbilities,
+                                    if (resolvedMagic.isEmpty()) "" else powerWeakness
+                                )
                             }
                         },
                         enabled = name.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("حفظ", fontWeight = FontWeight.SemiBold) }
+                        modifier = Modifier.weight(1.2f).height(48.dp)
+                    ) { Text("حفظ ملف الشخصية", fontWeight = FontWeight.SemiBold) }
                 }
             }
         }

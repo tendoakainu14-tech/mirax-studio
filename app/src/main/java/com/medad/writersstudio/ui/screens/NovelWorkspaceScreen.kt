@@ -75,13 +75,17 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.medad.writersstudio.data.Chapter
 import com.medad.writersstudio.data.CharacterCard
+import com.medad.writersstudio.data.CharacterChemistry
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.PlotNote
 import com.medad.writersstudio.data.WorldEntry
 import com.medad.writersstudio.data.WorldMapPin
 import com.medad.writersstudio.data.estimateReadingMinutes
 import com.medad.writersstudio.ui.components.BookCoverArt
+import com.medad.writersstudio.ui.components.CharacterChemistryLinkerDialog
+import com.medad.writersstudio.ui.components.CharacterDossierCard
 import com.medad.writersstudio.ui.components.CharacterEditorDialog
+import com.medad.writersstudio.ui.components.ChemistryBondsOverviewStrip
 import com.medad.writersstudio.ui.components.FullScreenWorldMapDialog
 import com.medad.writersstudio.ui.components.InteractivePlotArcCanvas
 import com.medad.writersstudio.ui.components.InteractiveWorldMapCard
@@ -130,9 +134,24 @@ fun NovelWorkspaceScreen(
         motivation: String,
         relationships: String,
         notes: String,
-        avatarPath: String?
+        avatarPath: String?,
+        magicSystem: String,
+        powerAffinity: String,
+        powerRank: String,
+        powerLevel: Int,
+        signatureAbilities: String,
+        powerWeakness: String
     ) -> Unit,
     onDeleteCharacter: (String) -> Unit,
+    onSaveChemistry: (
+        existingId: String?,
+        charAId: String,
+        charBId: String,
+        bondType: String,
+        harmonyScore: Int,
+        dynamicNote: String
+    ) -> Unit,
+    onDeleteChemistry: (String) -> Unit,
     onSaveWorldEntry: (existingId: String?, title: String, category: String, description: String, imagePath: String?) -> Unit,
     onDeleteWorldEntry: (String) -> Unit,
     onSavePlotNote: (
@@ -161,6 +180,9 @@ fun NovelWorkspaceScreen(
 
     var showCharDialog by remember { mutableStateOf(false) }
     var editingChar by remember { mutableStateOf<CharacterCard?>(null) }
+
+    var chemistrySourceChar by remember { mutableStateOf<CharacterCard?>(null) }
+    var editingChemistry by remember { mutableStateOf<CharacterChemistry?>(null) }
 
     var showWorldDialog by remember { mutableStateOf(false) }
     var editingWorld by remember { mutableStateOf<WorldEntry?>(null) }
@@ -387,9 +409,19 @@ fun NovelWorkspaceScreen(
                 )
                 1 -> CharactersTabContent(
                     characters = novel.characters,
+                    chemistries = novel.characterChemistries,
                     onEdit = {
                         editingChar = it
                         showCharDialog = true
+                    },
+                    onOpenChemistryLinker = { char ->
+                        editingChemistry = null
+                        chemistrySourceChar = char
+                    },
+                    onEditChemistry = { bond ->
+                        editingChemistry = bond
+                        chemistrySourceChar = novel.characters.firstOrNull { it.id == bond.characterAId }
+                            ?: novel.characters.firstOrNull { it.id == bond.characterBId }
                     },
                     onDelete = onDeleteCharacter
                 )
@@ -489,10 +521,47 @@ fun NovelWorkspaceScreen(
             existing = editingChar,
             onImportAvatar = { uri -> onImportMedia(uri, "avatar") },
             onDismiss = { showCharDialog = false },
-            onSave = { name, role, appearance, motivation, relationships, notes, avatarPath ->
-                onSaveCharacter(editingChar?.id, name, role, appearance, motivation, relationships, notes, avatarPath)
+            onSave = { name, role, appearance, motivation, relationships, notes, avatarPath, magicSystem, powerAffinity, powerRank, powerLevel, signatureAbilities, powerWeakness ->
+                onSaveCharacter(
+                    editingChar?.id,
+                    name,
+                    role,
+                    appearance,
+                    motivation,
+                    relationships,
+                    notes,
+                    avatarPath,
+                    magicSystem,
+                    powerAffinity,
+                    powerRank,
+                    powerLevel,
+                    signatureAbilities,
+                    powerWeakness
+                )
                 showCharDialog = false
             }
+        )
+    }
+
+    chemistrySourceChar?.let { source ->
+        CharacterChemistryLinkerDialog(
+            sourceCharacter = source,
+            allCharacters = novel.characters,
+            existingBond = editingChemistry,
+            onDismiss = {
+                chemistrySourceChar = null
+                editingChemistry = null
+            },
+            onSave = { existingId, charAId, charBId, bondType, harmonyScore, dynamicNote ->
+                onSaveChemistry(existingId, charAId, charBId, bondType, harmonyScore, dynamicNote)
+                chemistrySourceChar = null
+                editingChemistry = null
+            },
+            onDelete = if (editingChemistry != null) { bondId ->
+                onDeleteChemistry(bondId)
+                chemistrySourceChar = null
+                editingChemistry = null
+            } else null
         )
     }
 
@@ -685,88 +754,56 @@ private fun ChaptersTabContent(
 @Composable
 private fun CharactersTabContent(
     characters: List<CharacterCard>,
+    chemistries: List<CharacterChemistry>,
     onEdit: (CharacterCard) -> Unit,
+    onOpenChemistryLinker: (CharacterCard) -> Unit,
+    onEditChemistry: (CharacterChemistry) -> Unit,
     onDelete: (String) -> Unit
 ) {
-    val colors = MiraxTheme.colors
     if (characters.isEmpty()) {
-        EmptyDeskMessage("ملف الشخصيات فارغ", "سجّل شخصيات روايتك ودوافعها وعلاقاتها لتعود إليها أثناء الكتابة.")
+        EmptyDeskMessage(
+            "ملف الشخصيات فارغ",
+            "سجّل شخصيات روايتك، خصّص نظام القوة والسحر، واربط كيميا الانسجام بينها بضغطة واحدة."
+        )
         return
     }
+    val charactersById = remember(characters) { characters.associateBy { it.id } }
+
     LazyColumn(
-        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        itemsIndexed(characters, key = { _, c -> c.id }) { _, character ->
-            val avatarFile = character.avatarPath?.let { File(it) }?.takeIf { it.exists() }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onEdit(character) }
-            ) {
-                Column(
-                    modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.surface)
-                                    .border(1.dp, colors.hairline, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (avatarFile != null) {
-                                    AsyncImage(
-                                        model = avatarFile,
-                                        contentDescription = character.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.size(44.dp)
-                                    )
-                                } else {
-                                    Text(
-                                        text = character.name.take(1),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontFamily = FontFamily.Serif,
-                                        color = colors.ribbon
-                                    )
-                                }
-                            }
-                            Column {
-                                Text(character.name, style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
-                                Text(character.role, style = MaterialTheme.typography.labelMedium, color = colors.ribbon)
-                            }
-                        }
-                        IconButton(onClick = { onDelete(character.id) }) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "حذف الشخصية", tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Sm))
-                        }
-                    }
+        if (chemistries.isNotEmpty()) {
+            item(key = "chemistry_overview_strip") {
+                ChemistryBondsOverviewStrip(
+                    chemistries = chemistries,
+                    charactersById = charactersById,
+                    onEditBond = onEditChemistry,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+        }
 
-                    if (character.ageOrAppearance.isNotBlank()) {
-                        Text("المظهر: ${character.ageOrAppearance}", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
-                    }
-                    if (character.motivation.isNotBlank()) {
-                        Text("الدافع: ${character.motivation}", style = MaterialTheme.typography.bodyMedium, color = colors.inkPrimary)
-                    }
-                    if (character.relationships.isNotBlank()) {
-                        Text("العلاقات: ${character.relationships}", style = MaterialTheme.typography.bodyMedium, color = colors.cobalt)
-                    }
-                    if (character.notes.isNotBlank()) {
-                        Text(character.notes, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
+        itemsIndexed(characters, key = { _, c -> c.id }) { _, character ->
+            val linkedChemistries = remember(chemistries, charactersById, character.id) {
+                chemistries.mapNotNull { bond ->
+                    when (character.id) {
+                        bond.characterAId -> charactersById[bond.characterBId]?.let { bond to it }
+                        bond.characterBId -> charactersById[bond.characterAId]?.let { bond to it }
+                        else -> null
                     }
                 }
-                HorizontalDivider(color = colors.hairline, modifier = Modifier.padding(horizontal = 20.dp))
             }
+
+            CharacterDossierCard(
+                character = character,
+                linkedChemistries = linkedChemistries,
+                onEdit = { onEdit(character) },
+                onOpenChemistryLinker = { onOpenChemistryLinker(character) },
+                onEditChemistry = onEditChemistry,
+                onDelete = { onDelete(character.id) }
+            )
         }
     }
 }

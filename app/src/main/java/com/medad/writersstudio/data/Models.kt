@@ -42,6 +42,7 @@ data class Novel(
     val worldMapPins: List<WorldMapPin> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
     val characters: List<CharacterCard> = emptyList(),
+    val characterChemistries: List<CharacterChemistry> = emptyList(),
     val worldEntries: List<WorldEntry> = emptyList(),
     val plotNotes: List<PlotNote> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
@@ -57,6 +58,16 @@ data class Novel(
     val completedChaptersCount: Int
         get() = chapters.count { it.status == "مكتمل" }
 }
+
+@Serializable
+data class CharacterChemistry(
+    val id: String = UUID.randomUUID().toString(),
+    val characterAId: String,
+    val characterBId: String,
+    val bondType: String = "انسجام وتناغم",
+    val harmonyScore: Int = 85,
+    val dynamicNote: String = ""
+)
 
 @Serializable
 data class WorldMapPin(
@@ -91,7 +102,14 @@ data class CharacterCard(
     val motivation: String = "",
     val relationships: String = "",
     val notes: String = "",
-    val avatarPath: String? = null
+    val avatarPath: String? = null,
+    // Magic & Power System Customization
+    val magicSystem: String = "",
+    val powerAffinity: String = "",
+    val powerRank: String = "",
+    val powerLevel: Int = 0,
+    val signatureAbilities: String = "",
+    val powerWeakness: String = ""
 )
 
 @Serializable
@@ -252,6 +270,44 @@ val CHAPTER_STATUSES = listOf("مسودة", "مراجعة", "مكتمل")
 val CHARACTER_ROLES = listOf("بطل", "خصم", "شخصية محورية", "مساعد", "ثانوي")
 val WORLD_CATEGORIES = listOf("أماكن ومواقع", "تاريخ وأساطير", "سحر وتقنية", "فصائل ومنظمات", "قواعد العالم")
 val PLOT_STAGES = listOf("البداية", "نقطة التحول", "تصاعد الأحداث", "الذروة", "النهاية", "فكرة عابرة")
+
+// Famous Magic & Power Systems
+val MAGIC_POWER_SYSTEMS = listOf(
+    "بدون سحر",
+    "المانا (Mana)",
+    "الأثير (Aether)",
+    "التشي / الكي (Qi / Ki)",
+    "الأورا / الهالة (Aura / Nen)",
+    "التشاكرا (Chakra)",
+    "سحر العناصر",
+    "سحر الرونيات والنقوش",
+    "الخيمياء (Alchemy)",
+    "الاستدعاء والتعاقد",
+    "سحر الأرواح والدم",
+    "سحر الظلال والنور",
+    "القوى الذهنية (Psionics)",
+    "التقنية السحرية (Magitech)",
+    "نظام مخصّص"
+)
+
+val POWER_AFFINITIES = listOf(
+    "نار", "ماء", "ريح", "أرض", "برق", "جليد", "ظلال", "نور", "زمن", "فراغ", "شفاء", "جسدي"
+)
+
+val POWER_RANKS = listOf(
+    "مبتدئ", "متمرّس", "نخبة", "أستاذ", "أرشيميج", "أسطوري"
+)
+
+val CHEMISTRY_BOND_TYPES = listOf(
+    "انسجام وتناغم",
+    "شراكة قتالية",
+    "صداقة وثيقة",
+    "علاقة عاطفية",
+    "أستاذ وتلميذ",
+    "روابط عائلية",
+    "خصومة متوترة",
+    "تحالف هش"
+)
 
 fun countWords(text: String): Int {
     val trimmed = text.trim()
