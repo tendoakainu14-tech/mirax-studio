@@ -12,6 +12,12 @@ import com.medad.writersstudio.data.CharacterCard
 import com.medad.writersstudio.data.CharacterChemistry
 import com.medad.writersstudio.data.Novel
 import com.medad.writersstudio.data.PlotNote
+import com.medad.writersstudio.data.OnlineAuthResult
+import com.medad.writersstudio.data.OnlineChapter
+import com.medad.writersstudio.data.OnlineComment
+import com.medad.writersstudio.data.OnlineNovel
+import com.medad.writersstudio.data.OnlinePublishingClient
+import com.medad.writersstudio.data.OnlineServerConfig
 import com.medad.writersstudio.data.StudioDatabase
 import com.medad.writersstudio.data.StudioRepository
 import com.medad.writersstudio.data.StudioSettings
@@ -27,12 +33,22 @@ import kotlinx.coroutines.launch
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = StudioRepository(application.applicationContext)
+    private val onlineClient = OnlinePublishingClient()
 
     private val _db = MutableStateFlow(StudioDatabase())
     val db: StateFlow<StudioDatabase> = _db.asStateFlow()
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _onlineNovels = MutableStateFlow<List<OnlineNovel>>(emptyList())
+    val onlineNovels: StateFlow<List<OnlineNovel>> = _onlineNovels.asStateFlow()
+
+    private val _onlineLoading = MutableStateFlow(false)
+    val onlineLoading: StateFlow<Boolean> = _onlineLoading.asStateFlow()
+
+    private val _onlineError = MutableStateFlow<String?>(null)
+    val onlineError: StateFlow<String?> = _onlineError.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -632,6 +648,181 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }.onFailure { err ->
                 onComplete(Result.failure(err))
             }
+        }
+    }
+
+    // ── Online Publishing & Community Reader (Supabase Free Server) ─────────
+
+    private fun currentOnlineConfig(): OnlineServerConfig {
+        val s = _db.value.settings
+        return OnlineServerConfig(url = s.supabaseUrl, anonKey = s.supabaseAnonKey)
+    }
+
+    fun saveAndTestOnlineServer(url: String, anonKey: String, onComplete: (Result<Int>) -> Unit) {
+        val cleanUrl = url.trim().trimEnd('/')
+        val cleanKey = anonKey.trim()
+        updateSettings { it.copy(supabaseUrl = cleanUrl, supabaseAnonKey = cleanKey) }
+        viewModelScope.launch {
+            val res = onlineClient.testConnection(OnlineServerConfig(cleanUrl, cleanKey))
+            if (res.isSuccess) {
+                refreshOnlineNovels()
+            }
+            onComplete(res)
+        }
+    }
+
+    fun signUpOnline(email: String, password: String, penName: String, onComplete: (Result<OnlineAuthResult>) -> Unit) {
+        viewModelScope.launch {
+            val res = onlineClient.signUp(currentOnlineConfig(), email, password, penName)
+            res.onSuccess { auth ->
+                if (auth.accessToken.isNotBlank()) {
+                    updateSettings {
+                        it.copy(
+                            onlineAccessToken = auth.accessToken,
+                            onlineUserId = auth.userId,
+                            onlineUserEmail = auth.email,
+                            onlinePenName = auth.penName
+                        )
+                    }
+                }
+            }
+            onComplete(res)
+        }
+    }
+
+    fun signInOnline(email: String, password: String, onComplete: (Result<OnlineAuthResult>) -> Unit) {
+        viewModelScope.launch {
+            val res = onlineClient.signIn(currentOnlineConfig(), email, password)
+            res.onSuccess { auth ->
+                updateSettings {
+                    it.copy(
+                        onlineAccessToken = auth.accessToken,
+                        onlineUserId = auth.userId,
+                        onlineUserEmail = auth.email,
+                        onlinePenName = auth.penName
+                    )
+                }
+            }
+            onComplete(res)
+        }
+    }
+
+    fun signOutOnline() {
+        updateSettings {
+            it.copy(
+                onlineAccessToken = "",
+                onlineUserId = "",
+                onlineUserEmail = "",
+                onlinePenName = ""
+            )
+        }
+    }
+
+    fun refreshOnlineNovels() {
+        val cfg = currentOnlineConfig()
+        if (!cfg.isConfigured) {
+            _onlineNovels.value = emptyList()
+            _onlineError.value = null
+            return
+        }
+        viewModelScope.launch {
+            _onlineLoading.value = true
+            _onlineError.value = null
+            val res = onlineClient.fetchPublishedNovels(cfg)
+            _onlineLoading.value = false
+            res.onSuccess { list ->
+                _onlineNovels.value = list
+            }.onFailure { err ->
+                _onlineError.value = err.message ?: "تعذّر الاتصال بالسيرفر."
+            }
+        }
+    }
+
+    fun publishNovelOnline(
+        novel: Novel,
+        selectedChapterIds: Set<String>,
+        includeCover: Boolean,
+        onComplete: (Result<Unit>) -> Unit
+    ) {
+        val s = _db.value.settings
+        viewModelScope.launch {
+            val res = onlineClient.publishNovel(
+                config = currentOnlineConfig(),
+                accessToken = s.onlineAccessToken,
+                userId = s.onlineUserId,
+                penName = s.onlinePenName,
+                novel = novel,
+                selectedChapterIds = selectedChapterIds,
+                includeCover = includeCover
+            )
+            res.onSuccess { onlineId ->
+                updateAndPersist { current ->
+                    current.copy(novels = current.novels.map { n ->
+                        if (n.id == novel.id) n.copy(publishedOnlineId = onlineId) else n
+                    })
+                }
+                refreshOnlineNovels()
+                onComplete(Result.success(Unit))
+            }.onFailure { err ->
+                onComplete(Result.failure(err))
+            }
+        }
+    }
+
+    fun unpublishNovelOnline(novel: Novel, onComplete: (Result<Unit>) -> Unit) {
+        val onlineId = novel.publishedOnlineId ?: return
+        val s = _db.value.settings
+        viewModelScope.launch {
+            val res = onlineClient.unpublishNovel(currentOnlineConfig(), s.onlineAccessToken, onlineId)
+            res.onSuccess {
+                updateAndPersist { current ->
+                    current.copy(novels = current.novels.map { n ->
+                        if (n.id == novel.id) n.copy(publishedOnlineId = null) else n
+                    })
+                }
+                refreshOnlineNovels()
+            }
+            onComplete(res)
+        }
+    }
+
+    fun loadOnlineNovelDetails(
+        novelId: String,
+        onChapters: (Result<List<OnlineChapter>>) -> Unit,
+        onComments: (Result<List<OnlineComment>>) -> Unit
+    ) {
+        val cfg = currentOnlineConfig()
+        viewModelScope.launch {
+            onlineClient.incrementViews(cfg, novelId)
+            onChapters(onlineClient.fetchNovelChapters(cfg, novelId))
+            onComments(onlineClient.fetchNovelComments(cfg, novelId))
+        }
+    }
+
+    fun postOnlineComment(novelId: String, body: String, onComplete: (Result<Unit>) -> Unit) {
+        val s = _db.value.settings
+        viewModelScope.launch {
+            val res = onlineClient.postComment(
+                config = currentOnlineConfig(),
+                accessToken = s.onlineAccessToken,
+                novelId = novelId,
+                userId = s.onlineUserId,
+                authorName = s.onlinePenName.ifBlank { s.onlineUserEmail.substringBefore("@") },
+                commentBody = body
+            )
+            onComplete(res)
+        }
+    }
+
+    fun likeOnlineNovel(novelId: String, onComplete: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = onlineClient.incrementLikes(currentOnlineConfig(), novelId)
+            if (res.isSuccess) {
+                _onlineNovels.value = _onlineNovels.value.map {
+                    if (it.id == novelId) it.copy(likesCount = it.likesCount + 1) else it
+                }
+            }
+            onComplete(res)
         }
     }
 

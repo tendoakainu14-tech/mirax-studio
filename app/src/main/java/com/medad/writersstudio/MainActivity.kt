@@ -31,6 +31,7 @@ import com.medad.writersstudio.ui.StudioViewModel
 import com.medad.writersstudio.ui.screens.ChapterEditorScreen
 import com.medad.writersstudio.ui.screens.LibraryScreen
 import com.medad.writersstudio.ui.screens.NovelWorkspaceScreen
+import com.medad.writersstudio.ui.screens.OnlinePublishingScreen
 import com.medad.writersstudio.ui.theme.MedadWritersStudioTheme
 import com.medad.writersstudio.ui.theme.MiraxTheme
 
@@ -163,6 +164,49 @@ fun MiraxStudioRoot(
                     },
                     onRestoreBackupFromUri = { uri, onComplete ->
                         viewModel.restoreBackupFromUri(uri, onComplete)
+                    },
+                    onOpenOnlinePublishing = {
+                        navController.navigate("online")
+                    }
+                )
+            }
+
+            composable("online") {
+                val onlineNovels by viewModel.onlineNovels.collectAsStateWithLifecycle()
+                val onlineLoading by viewModel.onlineLoading.collectAsStateWithLifecycle()
+                val onlineError by viewModel.onlineError.collectAsStateWithLifecycle()
+
+                OnlinePublishingScreen(
+                    db = db,
+                    onlineNovels = onlineNovels,
+                    isLoading = onlineLoading,
+                    errorMessage = onlineError,
+                    onBack = { navController.popBackStack() },
+                    onRefresh = { viewModel.refreshOnlineNovels() },
+                    onSaveServerConfig = { url, anonKey, onComplete ->
+                        viewModel.saveAndTestOnlineServer(url, anonKey, onComplete)
+                    },
+                    onSignUp = { email, password, penName, onComplete ->
+                        viewModel.signUpOnline(email, password, penName, onComplete)
+                    },
+                    onSignIn = { email, password, onComplete ->
+                        viewModel.signInOnline(email, password, onComplete)
+                    },
+                    onSignOut = { viewModel.signOutOnline() },
+                    onPublishNovel = { novel, selectedChapterIds, includeCover, onComplete ->
+                        viewModel.publishNovelOnline(novel, selectedChapterIds, includeCover, onComplete)
+                    },
+                    onUnpublishNovel = { novel, onComplete ->
+                        viewModel.unpublishNovelOnline(novel, onComplete)
+                    },
+                    onLoadDetails = { novelId, onChapters, onComments ->
+                        viewModel.loadOnlineNovelDetails(novelId, onChapters, onComments)
+                    },
+                    onPostComment = { novelId, body, onComplete ->
+                        viewModel.postOnlineComment(novelId, body, onComplete)
+                    },
+                    onLikeNovel = { novelId, onComplete ->
+                        viewModel.likeOnlineNovel(novelId, onComplete)
                     }
                 )
             }

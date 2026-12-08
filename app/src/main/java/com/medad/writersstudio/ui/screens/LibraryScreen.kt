@@ -35,11 +35,11 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MovieCreation
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.AlertDialog
@@ -116,7 +116,8 @@ fun LibraryScreen(
     onToggleTheme: () -> Unit,
     onSaveBackupToUri: (android.net.Uri, (Result<BackupSummary>) -> Unit) -> Unit,
     onDirectUploadToDrive: () -> Unit,
-    onRestoreBackupFromUri: (android.net.Uri, (Result<BackupSummary>) -> Unit) -> Unit
+    onRestoreBackupFromUri: (android.net.Uri, (Result<BackupSummary>) -> Unit) -> Unit,
+    onOpenOnlinePublishing: () -> Unit
 ) {
     val colors = MiraxTheme.colors
     val novels = db.novels
@@ -189,10 +190,10 @@ fun LibraryScreen(
                         onClick = { showCreateDialog = true }
                     ),
                     MiraxBottomNavItem(
-                        label = "الهدف",
-                        icon = Icons.Outlined.Flag,
-                        contentDescription = "تعديل الهدف اليومي",
-                        onClick = { showDailyGoalDialog = true }
+                        label = "أونلاين",
+                        icon = Icons.Outlined.Public,
+                        contentDescription = "النشر الأونلاين ومكتبة القرّاء",
+                        onClick = onOpenOnlinePublishing
                     ),
                     MiraxBottomNavItem(
                         label = "احتياطي",

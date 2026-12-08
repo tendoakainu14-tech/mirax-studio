@@ -16,7 +16,14 @@ data class StudioSettings(
     val editorLineHeightMultiplier: Float = 1.75f,
     val editorUseSerif: Boolean = true,
     val editorJustifyText: Boolean = false,
-    val lastBackupAt: Long = 0L
+    val lastBackupAt: Long = 0L,
+    // Online Publishing (Supabase Free Server)
+    val supabaseUrl: String = "",
+    val supabaseAnonKey: String = "",
+    val onlineAccessToken: String = "",
+    val onlineUserId: String = "",
+    val onlineUserEmail: String = "",
+    val onlinePenName: String = ""
 )
 
 @Serializable
@@ -39,6 +46,7 @@ data class Novel(
     val coverImagePath: String? = null,
     val coverPresetId: String = CoverPreset.MIDNIGHT_GOLD.id,
     val coverIs3D: Boolean = false,
+    val publishedOnlineId: String? = null,
     val worldMapImagePath: String? = null,
     val worldMapPins: List<WorldMapPin> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
