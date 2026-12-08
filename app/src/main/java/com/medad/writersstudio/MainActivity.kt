@@ -16,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -32,18 +35,44 @@ import com.medad.writersstudio.ui.theme.MedadWritersStudioTheme
 import com.medad.writersstudio.ui.theme.MiraxTheme
 
 class MainActivity : ComponentActivity() {
+    private var currentDarkTheme: Boolean = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        applyImmersiveNavigationBar(useDark = currentDarkTheme)
         setContent {
             MiraxStudioRoot(activity = this)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyImmersiveNavigationBar(useDark = currentDarkTheme)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyImmersiveNavigationBar(useDark = currentDarkTheme)
+        }
+    }
+
+    fun applyImmersiveNavigationBar(useDark: Boolean) {
+        currentDarkTheme = useDark
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.navigationBars())
+        controller.isAppearanceLightStatusBars = !useDark
+        controller.isAppearanceLightNavigationBars = !useDark
     }
 }
 
 @Composable
 fun MiraxStudioRoot(
-    activity: ComponentActivity,
+    activity: MainActivity,
     viewModel: StudioViewModel = viewModel()
 ) {
     val db by viewModel.db.collectAsStateWithLifecycle()
@@ -66,6 +95,7 @@ fun MiraxStudioRoot(
                     SystemBarStyle.light(barColor, barColor)
                 }
             )
+            activity.applyImmersiveNavigationBar(useDark = useDark)
         }
 
         if (isLoading) {

@@ -26,18 +26,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,10 +54,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,6 +89,8 @@ import com.medad.writersstudio.ui.components.ChemistryBondsOverviewStrip
 import com.medad.writersstudio.ui.components.FullScreenWorldMapDialog
 import com.medad.writersstudio.ui.components.InteractivePlotArcCanvas
 import com.medad.writersstudio.ui.components.InteractiveWorldMapCard
+import com.medad.writersstudio.ui.components.MiraxBottomBar
+import com.medad.writersstudio.ui.components.MiraxBottomNavItem
 import com.medad.writersstudio.ui.components.NovelAnalyticsSheet
 import com.medad.writersstudio.ui.components.NovelEditorDialog
 import com.medad.writersstudio.ui.components.PlotNoteDialog
@@ -194,13 +196,6 @@ fun NovelWorkspaceScreen(
     var showPlotDialog by remember { mutableStateOf(false) }
     var editingPlot by remember { mutableStateOf<PlotNote?>(null) }
 
-    val tabLabels = listOf(
-        "الفصول (${novel.chapters.size})",
-        "الشخصيات",
-        "العالم",
-        "الحبكة"
-    )
-
     val fabLabel = when (selectedTab) {
         0 -> "فصل جديد"
         1 -> "شخصية جديدة"
@@ -210,6 +205,40 @@ fun NovelWorkspaceScreen(
 
     Scaffold(
         containerColor = colors.canvas,
+        bottomBar = {
+            MiraxBottomBar(
+                items = listOf(
+                    MiraxBottomNavItem(
+                        label = "الفصول",
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        contentDescription = "قسم الفصول",
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "الشخصيات",
+                        icon = Icons.Outlined.Groups,
+                        contentDescription = "قسم الشخصيات والكيميا",
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "العالم",
+                        icon = Icons.Outlined.Public,
+                        contentDescription = "قسم العالم والخريطة",
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "الحبكة",
+                        icon = Icons.Outlined.Timeline,
+                        contentDescription = "قسم الحبكة والخط الزمني",
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 }
+                    )
+                )
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -374,31 +403,7 @@ fun NovelWorkspaceScreen(
                 }
             }
 
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = colors.canvas,
-                contentColor = colors.inkPrimary,
-                divider = { HorizontalDivider(color = colors.hairline) },
-                indicator = { tabPositions ->
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        height = 2.5.dp,
-                        color = colors.ribbon
-                    )
-                }
-            ) {
-                tabLabels.forEachIndexed { idx, label ->
-                    Tab(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        text = {
-                            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
-                        selectedContentColor = colors.inkPrimary,
-                        unselectedContentColor = colors.inkSecondary
-                    )
-                }
-            }
+            HorizontalDivider(color = colors.hairline)
 
             when (selectedTab) {
                 0 -> ChaptersTabContent(

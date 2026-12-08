@@ -20,10 +20,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DarkMode
@@ -40,7 +42,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,11 +70,14 @@ import com.medad.writersstudio.data.computeWritingStreak
 import com.medad.writersstudio.data.todayDateKey
 import com.medad.writersstudio.ui.components.BookCoverArt
 import com.medad.writersstudio.ui.components.DailyGoalDialog
+import com.medad.writersstudio.ui.components.MiraxBottomBar
+import com.medad.writersstudio.ui.components.MiraxBottomNavItem
 import com.medad.writersstudio.ui.components.NovelEditorDialog
 import com.medad.writersstudio.ui.components.editorialChipColors
 import com.medad.writersstudio.ui.components.editorialTextFieldColors
 import com.medad.writersstudio.ui.theme.MiraxIconSize
 import com.medad.writersstudio.ui.theme.MiraxTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -129,98 +134,101 @@ fun LibraryScreen(
     }
 
     val totalWords = remember(novels) { novels.sumOf { it.totalWordCount } }
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         containerColor = colors.canvas,
-        floatingActionButton = {
-            if (novels.isNotEmpty()) {
-                FloatingActionButton(
-                    onClick = { showCreateDialog = true },
-                    containerColor = colors.ribbon,
-                    contentColor = colors.onRibbon,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.Add,
+        bottomBar = {
+            MiraxBottomBar(
+                items = listOf(
+                    MiraxBottomNavItem(
+                        label = "المكتبة",
+                        icon = Icons.Outlined.AutoStories,
+                        contentDescription = "العودة لأعلى المكتبة",
+                        selected = true,
+                        onClick = {
+                            if (searchQuery.isNotEmpty() || selectedStatus != "الكل") {
+                                searchQuery = ""
+                                selectedStatus = "الكل"
+                            }
+                            scope.launch { gridState.animateScrollToItem(0) }
+                        }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "الهدف",
+                        icon = Icons.Outlined.Flag,
+                        contentDescription = "تعديل الهدف اليومي",
+                        onClick = { showDailyGoalDialog = true }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "رواية",
+                        icon = Icons.Outlined.Add,
                         contentDescription = "إنشاء رواية جديدة",
-                        modifier = Modifier.size(MiraxIconSize.Lg)
+                        isPrimaryAction = true,
+                        onClick = { showCreateDialog = true }
+                    ),
+                    MiraxBottomNavItem(
+                        label = "احتياطي",
+                        icon = Icons.Outlined.CloudUpload,
+                        contentDescription = "حفظ نسخة احتياطية",
+                        onClick = onExportBackup
+                    ),
+                    MiraxBottomNavItem(
+                        label = if (colors.isDark) "فاتح" else "داكن",
+                        icon = if (colors.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = if (colors.isDark) "التبديل إلى الوضع الفاتح" else "التبديل إلى الوضع الداكن",
+                        onClick = onToggleTheme
                     )
-                }
-            }
+                )
+            )
         }
     ) { padding ->
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = padding.calculateTopPadding() + 12.dp,
-                bottom = padding.calculateBottomPadding() + 88.dp
+                top = 14.dp,
+                bottom = 24.dp
             ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
         ) {
-            // 1. Clean Editorial Masthead (Zero decorative boxes)
+            // 1. Clean Editorial Masthead (Zero top icon clutter, strictly below status bar)
             item(span = { GridItemSpan(2) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                // Bookbinder's Carmine Ribbon signature bar
-                                Box(
-                                    modifier = Modifier
-                                        .width(4.dp)
-                                        .height(26.dp)
-                                        .background(colors.ribbon, RoundedCornerShape(2.dp))
-                                )
-                                Text(
-                                    text = "ميراكس استوديو",
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = colors.inkPrimary
-                                )
-                            }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Bookbinder's Carmine Ribbon signature bar
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(26.dp)
+                                    .background(colors.ribbon, RoundedCornerShape(2.dp))
+                            )
                             Text(
-                                text = "مكتب تأليف الروايات",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.inkSecondary,
-                                modifier = Modifier.padding(start = 12.dp)
+                                text = "ميراكس استوديو",
+                                style = MaterialTheme.typography.displaySmall,
+                                color = colors.inkPrimary
                             )
                         }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onToggleTheme) {
-                                Icon(
-                                    imageVector = if (colors.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                    contentDescription = if (colors.isDark) "التبديل إلى الوضع الفاتح" else "التبديل إلى الوضع الداكن",
-                                    tint = colors.inkPrimary,
-                                    modifier = Modifier.size(MiraxIconSize.Md)
-                                )
-                            }
-                            IconButton(onClick = { showDailyGoalDialog = true }) {
-                                Icon(
-                                    Icons.Outlined.Flag,
-                                    contentDescription = "الهدف اليومي",
-                                    tint = colors.inkPrimary,
-                                    modifier = Modifier.size(MiraxIconSize.Md)
-                                )
-                            }
-                            IconButton(onClick = onExportBackup) {
-                                Icon(
-                                    Icons.Outlined.CloudUpload,
-                                    contentDescription = "حفظ نسخة احتياطية",
-                                    tint = colors.inkPrimary,
-                                    modifier = Modifier.size(MiraxIconSize.Md)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "مكتب تأليف الروايات",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                            modifier = Modifier.padding(start = 12.dp)
+                        )
                     }
 
                     HorizontalDivider(color = colors.hairline)
