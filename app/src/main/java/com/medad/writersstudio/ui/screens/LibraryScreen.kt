@@ -90,7 +90,8 @@ fun LibraryScreen(
         status: String,
         targetWords: Int,
         coverImagePath: String?,
-        coverPresetId: String
+        coverPresetId: String,
+        coverIs3D: Boolean
     ) -> Unit,
     onDeleteNovel: (String) -> Unit,
     onUpdateDailyGoal: (Int) -> Unit,
@@ -311,8 +312,9 @@ fun LibraryScreen(
                                     coverImagePath = latestNovel.coverImagePath,
                                     coverPresetId = latestNovel.coverPresetId,
                                     compact = true,
+                                    is3D = latestNovel.coverIs3D,
                                     modifier = Modifier
-                                        .width(64.dp)
+                                        .width(if (latestNovel.coverIs3D) 72.dp else 64.dp)
                                         .clickable { onOpenNovel(latestNovel.id) }
                                 )
 
@@ -502,8 +504,8 @@ fun LibraryScreen(
             existingNovel = null,
             onImportCover = onImportCover,
             onDismiss = { showCreateDialog = false },
-            onSave = { title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId ->
-                onSaveNovel(null, title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId)
+            onSave = { title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId, coverIs3D ->
+                onSaveNovel(null, title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId, coverIs3D)
                 showCreateDialog = false
             }
         )
@@ -514,8 +516,8 @@ fun LibraryScreen(
             existingNovel = novel,
             onImportCover = onImportCover,
             onDismiss = { editingNovel = null },
-            onSave = { title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId ->
-                onSaveNovel(novel.id, title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId)
+            onSave = { title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId, coverIs3D ->
+                onSaveNovel(novel.id, title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId, coverIs3D)
                 editingNovel = null
             }
         )
@@ -572,7 +574,7 @@ private fun EditorialBookGridItem(
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
-        // Unobstructed, clean hardcover book art (no floating badges covering cover typography!)
+        // Unobstructed, clean hardcover book art (flat OR 3D hardcover!)
         BookCoverArt(
             title = novel.title,
             subtitle = novel.subtitle,
@@ -580,6 +582,7 @@ private fun EditorialBookGridItem(
             genre = novel.genre,
             coverImagePath = novel.coverImagePath,
             coverPresetId = novel.coverPresetId,
+            is3D = novel.coverIs3D,
             modifier = Modifier.fillMaxWidth()
         )
 

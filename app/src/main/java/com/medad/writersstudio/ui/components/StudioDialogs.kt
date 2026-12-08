@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -44,10 +45,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +79,7 @@ import com.medad.writersstudio.data.PLOT_STAGES
 import com.medad.writersstudio.data.PlotNote
 import com.medad.writersstudio.data.WORLD_CATEGORIES
 import com.medad.writersstudio.data.WorldEntry
+import com.medad.writersstudio.data.WorldMapPin
 import com.medad.writersstudio.data.estimateBookPages
 import com.medad.writersstudio.data.estimateReadingMinutes
 import com.medad.writersstudio.ui.theme.MiraxIconSize
@@ -117,7 +122,8 @@ fun NovelEditorDialog(
         status: String,
         targetWords: Int,
         coverImagePath: String?,
-        coverPresetId: String
+        coverPresetId: String,
+        coverIs3D: Boolean
     ) -> Unit
 ) {
     val colors = MiraxTheme.colors
@@ -130,6 +136,7 @@ fun NovelEditorDialog(
     var targetWordsText by remember { mutableStateOf((existingNovel?.targetWordCount ?: 50000).toString()) }
     var coverImagePath by remember { mutableStateOf(existingNovel?.coverImagePath) }
     var coverPresetId by remember { mutableStateOf(existingNovel?.coverPresetId ?: CoverPreset.MIDNIGHT_GOLD.id) }
+    var coverIs3D by remember { mutableStateOf(existingNovel?.coverIs3D ?: false) }
 
     val scope = rememberCoroutineScope()
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -171,125 +178,131 @@ fun NovelEditorDialog(
                         color = colors.inkPrimary
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = "إغلاق",
-                            tint = colors.inkSecondary,
-                            modifier = Modifier.size(MiraxIconSize.Md)
-                        )
+                        Icon(Icons.Outlined.Close, contentDescription = "إغلاق", tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Md))
                     }
                 }
 
                 HorizontalDivider(color = colors.hairline)
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Cover Studio Preview & Clothbound Swatches
-                Row(
+                // Cover Studio Preview (supports live interactive 3D drag tilt!)
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(colors.surface)
                         .border(1.dp, colors.hairline, RoundedCornerShape(10.dp))
                         .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    BookCoverArt(
-                        title = title,
-                        subtitle = subtitle,
-                        author = author,
-                        genre = genre,
-                        coverImagePath = coverImagePath,
-                        coverPresetId = coverPresetId,
-                        modifier = Modifier.width(96.dp)
-                    )
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "تغليف الرواية",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.inkPrimary
+                        BookCoverArt(
+                            title = title,
+                            subtitle = subtitle,
+                            author = author,
+                            genre = genre,
+                            coverImagePath = coverImagePath,
+                            coverPresetId = coverPresetId,
+                            is3D = coverIs3D,
+                            interactive3D = true,
+                            modifier = Modifier.width(104.dp)
                         )
-                        OutlinedButton(
-                            onClick = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            border = BorderStroke(1.dp, colors.hairline),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                Icons.Outlined.AddPhotoAlternate,
-                                contentDescription = null,
-                                tint = colors.inkPrimary,
-                                modifier = Modifier.size(MiraxIconSize.Sm)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "صورة من المعرض",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.inkPrimary
-                            )
-                        }
 
-                        if (coverImagePath != null) {
-                            TextButton(
-                                onClick = { coverImagePath = null },
-                                modifier = Modifier.align(Alignment.Start)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("استوديو الغلاف", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
+                            OutlinedButton(
+                                onClick = {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                border = BorderStroke(1.dp, colors.hairline),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    Icons.Outlined.DeleteOutline,
-                                    contentDescription = null,
-                                    tint = colors.danger,
-                                    modifier = Modifier.size(MiraxIconSize.Sm)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    "استخدام غلاف مطبعي",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.danger
-                                )
+                                Icon(Icons.Outlined.AddPhotoAlternate, null, tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("صورة من المعرض", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
                             }
-                        }
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState())
-                        ) {
-                            CoverPreset.entries.forEach { preset ->
-                                val selected = coverImagePath == null && coverPresetId == preset.id
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(preset.topColor, preset.bottomColor)))
-                                        .border(
-                                            width = if (selected) 2.5.dp else 1.dp,
-                                            color = if (selected) colors.ribbon else colors.hairline,
-                                            shape = CircleShape
-                                        )
-                                        .clickable {
-                                            coverImagePath = null
-                                            coverPresetId = preset.id
-                                        },
-                                    contentAlignment = Alignment.Center
+                            if (coverImagePath != null) {
+                                TextButton(
+                                    onClick = { coverImagePath = null },
+                                    modifier = Modifier.align(Alignment.Start)
                                 ) {
-                                    if (selected) {
-                                        Icon(
-                                            Icons.Outlined.Check,
-                                            contentDescription = preset.labelAr,
-                                            tint = if (preset.isLightCover) Color(0xFF171614) else Color(0xFFF5F1EA),
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                    Icon(Icons.Outlined.DeleteOutline, null, tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("استخدام غلاف مطبعي", style = MaterialTheme.typography.labelMedium, color = colors.danger)
+                                }
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.horizontalScroll(rememberScrollState())
+                            ) {
+                                CoverPreset.entries.forEach { preset ->
+                                    val selected = coverImagePath == null && coverPresetId == preset.id
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush.linearGradient(listOf(preset.topColor, preset.bottomColor)))
+                                            .border(
+                                                width = if (selected) 2.5.dp else 1.dp,
+                                                color = if (selected) colors.ribbon else colors.hairline,
+                                                shape = CircleShape
+                                            )
+                                            .clickable {
+                                                coverImagePath = null
+                                                coverPresetId = preset.id
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (selected) {
+                                            Icon(
+                                                Icons.Outlined.Check,
+                                                contentDescription = preset.labelAr,
+                                                tint = if (preset.isLightCover) Color(0xFF171614) else Color(0xFFF5F1EA),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
+
+                    HorizontalDivider(color = colors.hairline)
+
+                    // 3D Hardcover Toggle Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("غلاف ثلاثي الأبعاد (3D)", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
+                            Text(
+                                text = if (coverIs3D) "اسحب الغلاف أفقياً لمعاينة المنظور ثلاثي الأبعاد" else "عرض الكتاب بتجسيم ثلاثي الأبعاد وحواف أوراق",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkSecondary
+                            )
+                        }
+                        Switch(
+                            checked = coverIs3D,
+                            onCheckedChange = { coverIs3D = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = colors.onRibbon,
+                                checkedTrackColor = colors.ribbon
+                            )
+                        )
                     }
                 }
 
@@ -416,7 +429,8 @@ fun NovelEditorDialog(
                                     status,
                                     targetWordsText.toIntOrNull() ?: 50000,
                                     coverImagePath,
-                                    coverPresetId
+                                    coverPresetId,
+                                    coverIs3D
                                 )
                             }
                         },
@@ -520,12 +534,7 @@ fun CharacterEditorDialog(
                                 modifier = Modifier.size(56.dp)
                             )
                         } else {
-                            Icon(
-                                Icons.Outlined.PersonOutline,
-                                contentDescription = null,
-                                tint = colors.inkSecondary,
-                                modifier = Modifier.size(MiraxIconSize.Lg)
-                            )
+                            Icon(Icons.Outlined.PersonOutline, null, tint = colors.inkSecondary, modifier = Modifier.size(MiraxIconSize.Lg))
                         }
                     }
 
@@ -652,13 +661,27 @@ fun CharacterEditorDialog(
 @Composable
 fun WorldEntryDialog(
     existing: WorldEntry? = null,
+    onImportImage: suspend (android.net.Uri) -> String?,
     onDismiss: () -> Unit,
-    onSave: (title: String, category: String, description: String) -> Unit
+    onSave: (title: String, category: String, description: String, imagePath: String?) -> Unit
 ) {
     val colors = MiraxTheme.colors
+    val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var category by remember { mutableStateOf(existing?.category ?: WORLD_CATEGORIES.first()) }
     var description by remember { mutableStateOf(existing?.description ?: "") }
+    var imagePath by remember { mutableStateOf(existing?.imagePath) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = onImportImage(uri)
+                if (path != null) imagePath = path
+            }
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -677,6 +700,50 @@ fun WorldEntryDialog(
                     color = colors.inkPrimary
                 )
                 Spacer(modifier = Modifier.height(14.dp))
+
+                // Optional Visual Reference Image
+                val imgFile = imagePath?.let { File(it) }?.takeIf { it.exists() }
+                if (imgFile != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, colors.hairline, RoundedCornerShape(10.dp))
+                    ) {
+                        AsyncImage(
+                            model = imgFile,
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        IconButton(
+                            onClick = { imagePath = null },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.canvas.copy(alpha = 0.8f))
+                        ) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "إزالة الصورة", tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        border = BorderStroke(1.dp, colors.hairline),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.AddPhotoAlternate, null, tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("إرفاق صورة للمكان أو العنصر (اختياري)", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
 
                 OutlinedTextField(
                     value = title,
@@ -726,7 +793,7 @@ fun WorldEntryDialog(
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) { Text("إلغاء", color = colors.inkSecondary) }
                     Button(
-                        onClick = { if (title.isNotBlank()) onSave(title, category, description) },
+                        onClick = { if (title.isNotBlank()) onSave(title, category, description, imagePath) },
                         enabled = title.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
                         shape = RoundedCornerShape(10.dp),
@@ -739,16 +806,126 @@ fun WorldEntryDialog(
 }
 
 @Composable
-fun PlotNoteDialog(
-    existing: PlotNote? = null,
+fun WorldMapPinDialog(
+    existing: WorldMapPin? = null,
     onDismiss: () -> Unit,
-    onSave: (title: String, stage: String, details: String, isResolved: Boolean) -> Unit
+    onSave: (title: String, note: String, category: String) -> Unit
 ) {
     val colors = MiraxTheme.colors
     var title by remember { mutableStateOf(existing?.title ?: "") }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
+    var category by remember { mutableStateOf(existing?.category ?: WORLD_CATEGORIES.first()) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceElevated,
+            border = BorderStroke(1.dp, colors.hairline)
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = if (existing == null) "إضافة موقع على الخريطة" else "تعديل الموقع",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.inkPrimary
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("اسم الموقع (قلعة، ميناء، مملكة...)") },
+                    singleLine = true,
+                    colors = editorialTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("التصنيف", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WORLD_CATEGORIES.forEach { cat ->
+                        FilterChip(
+                            selected = category == cat,
+                            onClick = { category = cat },
+                            label = { Text(cat, style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("وصف مختصر للموقع") },
+                    minLines = 3,
+                    colors = editorialTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.hairline),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("إلغاء", color = colors.inkSecondary) }
+                    Button(
+                        onClick = { if (title.isNotBlank()) onSave(title, note, category) },
+                        enabled = title.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("تثبيت الموقع", fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlotNoteDialog(
+    existing: PlotNote? = null,
+    onImportImage: suspend (android.net.Uri) -> String?,
+    onDismiss: () -> Unit,
+    onSave: (
+        title: String,
+        stage: String,
+        timelineLabel: String,
+        details: String,
+        imagePath: String?,
+        tensionLevel: Int,
+        isResolved: Boolean
+    ) -> Unit
+) {
+    val colors = MiraxTheme.colors
+    val scope = rememberCoroutineScope()
+    var title by remember { mutableStateOf(existing?.title ?: "") }
     var stage by remember { mutableStateOf(existing?.arcStage ?: PLOT_STAGES.first()) }
+    var timelineLabel by remember { mutableStateOf(existing?.timelineLabel ?: "") }
     var details by remember { mutableStateOf(existing?.details ?: "") }
+    var imagePath by remember { mutableStateOf(existing?.imagePath) }
+    var tensionLevel by remember { mutableIntStateOf(existing?.tensionLevel ?: 3) }
     val isResolved = existing?.isResolved ?: false
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = onImportImage(uri)
+                if (path != null) imagePath = path
+            }
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -762,16 +939,72 @@ fun PlotNoteDialog(
                     .padding(20.dp)
             ) {
                 Text(
-                    text = if (existing == null) "نقطة حبكة جديدة" else "تحرير نقطة الحبكة",
+                    text = if (existing == null) "حدث جديد على خط الحبكة" else "تحرير الحدث",
                     style = MaterialTheme.typography.titleLarge,
                     color = colors.inkPrimary
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
+                // Optional Event Photo / Moodboard Scene Image
+                val imgFile = imagePath?.let { File(it) }?.takeIf { it.exists() }
+                if (imgFile != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, colors.hairline, RoundedCornerShape(10.dp))
+                    ) {
+                        AsyncImage(
+                            model = imgFile,
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        IconButton(
+                            onClick = { imagePath = null },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.canvas.copy(alpha = 0.8f))
+                        ) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "إزالة الصورة", tint = colors.danger, modifier = Modifier.size(MiraxIconSize.Sm))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        border = BorderStroke(1.dp, colors.hairline),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.AddPhotoAlternate, null, tint = colors.inkPrimary, modifier = Modifier.size(MiraxIconSize.Sm))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("إضافة صورة مرجعية للحدث (اختياري)", style = MaterialTheme.typography.labelLarge, color = colors.inkPrimary)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("عنوان الحدث أو التحول") },
+                    singleLine = true,
+                    colors = editorialTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OutlinedTextField(
+                    value = timelineLabel,
+                    onValueChange = { timelineLabel = it },
+                    label = { Text("الزمن أو الفصل (مثلاً: الفصل 3 — شتاء 1924)") },
                     singleLine = true,
                     colors = editorialTextFieldColors(),
                     shape = RoundedCornerShape(10.dp),
@@ -797,11 +1030,26 @@ fun PlotNoteDialog(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
+                Text("مستوى التوتر الدرامي على الخط (1 هادئ — 5 ذروة)", style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..5).forEach { lvl ->
+                        FilterChip(
+                            selected = tensionLevel == lvl,
+                            onClick = { tensionLevel = lvl },
+                            label = { Text("$lvl", style = MaterialTheme.typography.labelLarge) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = details,
                     onValueChange = { details = it },
-                    label = { Text("تفاصيل المشهد") },
-                    minLines = 4,
+                    label = { Text("تفاصيل المشهد والنتائج") },
+                    minLines = 3,
                     colors = editorialTextFieldColors(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -816,7 +1064,11 @@ fun PlotNoteDialog(
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) { Text("إلغاء", color = colors.inkSecondary) }
                     Button(
-                        onClick = { if (title.isNotBlank()) onSave(title, stage, details, isResolved) },
+                        onClick = {
+                            if (title.isNotBlank()) {
+                                onSave(title, stage, timelineLabel, details, imagePath, tensionLevel, isResolved)
+                            }
+                        },
                         enabled = title.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.ribbon, contentColor = colors.onRibbon),
                         shape = RoundedCornerShape(10.dp),
@@ -846,11 +1098,7 @@ fun DailyGoalDialog(
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("الهدف اليومي للكتابة", style = MaterialTheme.typography.titleLarge, color = colors.inkPrimary)
-                Text(
-                    "حدّد عدد الكلمات التي تستهدف كتابتها يومياً.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary
-                )
+                Text("حدّد عدد الكلمات التي تستهدف كتابتها يومياً.", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
 
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -933,39 +1181,16 @@ fun NovelAnalyticsSheet(
             HorizontalDivider(color = colors.hairline)
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AnalyticsMetricBox(
-                    value = "%,d".format(totalWords),
-                    label = "إجمالي الكلمات",
-                    accent = colors.inkPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-                AnalyticsMetricBox(
-                    value = "$pages صفحة",
-                    label = "تقدير الصفحات المطبوعة",
-                    accent = colors.cobalt,
-                    modifier = Modifier.weight(1f)
-                )
+                AnalyticsMetricBox("%,d".format(totalWords), "إجمالي الكلمات", colors.inkPrimary, Modifier.weight(1f))
+                AnalyticsMetricBox("$pages صفحة", "تقدير الصفحات المطبوعة", colors.cobalt, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AnalyticsMetricBox(
-                    value = "$readMins دقيقة",
-                    label = "زمن القراءة",
-                    accent = colors.inkPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-                AnalyticsMetricBox(
-                    value = "${novel.completedChaptersCount} من ${sortedChapters.size}",
-                    label = "الفصول المكتملة",
-                    accent = colors.sage,
-                    modifier = Modifier.weight(1f)
-                )
+                AnalyticsMetricBox("$readMins دقيقة", "زمن القراءة", colors.inkPrimary, Modifier.weight(1f))
+                AnalyticsMetricBox("${novel.completedChaptersCount} من ${sortedChapters.size}", "الفصول المكتملة", colors.sage, Modifier.weight(1f))
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("إيقاع الكلمات عبر الفصول", style = MaterialTheme.typography.titleMedium, color = colors.inkPrimary)
                     Text("المتوسط: %,d".format(avgPerChapter), style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
                 }
@@ -976,10 +1201,7 @@ fun NovelAnalyticsSheet(
                     sortedChapters.forEachIndexed { idx, ch ->
                         val frac = (ch.wordCount.toFloat() / maxChapterWords.toFloat()).coerceIn(0.04f, 1f)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
                                     text = "${idx + 1}. ${ch.title}",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -988,11 +1210,7 @@ fun NovelAnalyticsSheet(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    text = "%,d كلمة".format(ch.wordCount),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.inkSecondary
-                                )
+                                Text("%,d كلمة".format(ch.wordCount), style = MaterialTheme.typography.labelMedium, color = colors.inkSecondary)
                             }
                             Box(
                                 modifier = Modifier

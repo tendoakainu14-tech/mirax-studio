@@ -96,8 +96,8 @@ fun MiraxStudioRoot(
                     onResumeChapter = { novelId, chapterId ->
                         navController.navigate("editor/$novelId/$chapterId")
                     },
-                    onImportCover = { uri -> viewModel.importCoverImage(uri) },
-                    onSaveNovel = { existingId, title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId ->
+                    onImportCover = { uri -> viewModel.importMediaImage(uri, "cover") },
+                    onSaveNovel = { existingId, title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId, coverIs3D ->
                         viewModel.saveNovel(
                             existingId = existingId,
                             title = title,
@@ -108,7 +108,8 @@ fun MiraxStudioRoot(
                             status = status,
                             targetWordCount = targetWords,
                             coverImagePath = coverPath,
-                            coverPresetId = presetId
+                            coverPresetId = presetId,
+                            coverIs3D = coverIs3D
                         )
                     },
                     onDeleteNovel = { novelId -> viewModel.deleteNovel(novelId) },
@@ -159,9 +160,8 @@ fun MiraxStudioRoot(
                     onDeleteChapter = { chapterId ->
                         viewModel.deleteChapter(novelId, chapterId)
                     },
-                    onImportCover = { uri -> viewModel.importCoverImage(uri) },
-                    onImportAvatar = { uri -> viewModel.importAvatarImage(uri) },
-                    onUpdateNovel = { title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId ->
+                    onImportMedia = { uri, prefix -> viewModel.importMediaImage(uri, prefix) },
+                    onUpdateNovel = { title, subtitle, author, genre, synopsis, status, targetWords, coverPath, presetId, coverIs3D ->
                         viewModel.saveNovel(
                             existingId = novelId,
                             title = title,
@@ -172,8 +172,18 @@ fun MiraxStudioRoot(
                             status = status,
                             targetWordCount = targetWords,
                             coverImagePath = coverPath,
-                            coverPresetId = presetId
+                            coverPresetId = presetId,
+                            coverIs3D = coverIs3D
                         )
+                    },
+                    onSetWorldMapPath = { path ->
+                        viewModel.setWorldMapImage(novelId, path)
+                    },
+                    onSaveWorldMapPin = { existingId, title, note, category, x, y ->
+                        viewModel.saveWorldMapPin(novelId, existingId, title, note, category, x, y)
+                    },
+                    onDeleteWorldMapPin = { pinId ->
+                        viewModel.deleteWorldMapPin(novelId, pinId)
                     },
                     onExportPdf = {
                         viewModel.exportNovelAsPdf(novel) { intent -> context.startActivity(intent) }
@@ -189,14 +199,17 @@ fun MiraxStudioRoot(
                     onDeleteCharacter = { charId ->
                         viewModel.deleteCharacter(novelId, charId)
                     },
-                    onSaveWorldEntry = { existingId, title, category, description ->
-                        viewModel.saveWorldEntry(novelId, existingId, title, category, description)
+                    onSaveWorldEntry = { existingId, title, category, description, imagePath ->
+                        viewModel.saveWorldEntry(novelId, existingId, title, category, description, imagePath)
                     },
                     onDeleteWorldEntry = { entryId ->
                         viewModel.deleteWorldEntry(novelId, entryId)
                     },
-                    onSavePlotNote = { existingId, title, stage, details, resolved ->
-                        viewModel.savePlotNote(novelId, existingId, title, stage, details, resolved)
+                    onSavePlotNote = { existingId, title, stage, timelineLabel, details, imagePath, tension, resolved ->
+                        viewModel.savePlotNote(novelId, existingId, title, stage, timelineLabel, details, imagePath, tension, resolved)
+                    },
+                    onMovePlotNote = { noteId, moveUp ->
+                        viewModel.movePlotNote(novelId, noteId, moveUp)
                     },
                     onTogglePlotResolved = { noteId ->
                         viewModel.togglePlotResolved(novelId, noteId)

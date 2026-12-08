@@ -14,6 +14,7 @@ import com.medad.writersstudio.data.StudioDatabase
 import com.medad.writersstudio.data.StudioRepository
 import com.medad.writersstudio.data.StudioSettings
 import com.medad.writersstudio.data.WorldEntry
+import com.medad.writersstudio.data.WorldMapPin
 import com.medad.writersstudio.data.countWords
 import com.medad.writersstudio.data.todayDateKey
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,8 +47,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    suspend fun importCoverImage(uri: Uri): String? = repository.importImage(uri, "cover")
-    suspend fun importAvatarImage(uri: Uri): String? = repository.importImage(uri, "avatar")
+    suspend fun importMediaImage(uri: Uri, prefix: String = "media"): String? =
+        repository.importImage(uri, prefix)
 
     fun updateSettings(transform: (StudioSettings) -> StudioSettings) {
         updateAndPersist { current ->
@@ -65,7 +66,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         status: String,
         targetWordCount: Int,
         coverImagePath: String?,
-        coverPresetId: String
+        coverPresetId: String,
+        coverIs3D: Boolean
     ): String {
         val now = System.currentTimeMillis()
         var targetId = existingId ?: ""
@@ -83,6 +85,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             targetWordCount = targetWordCount.coerceAtLeast(1000),
                             coverImagePath = coverImagePath,
                             coverPresetId = coverPresetId,
+                            coverIs3D = coverIs3D,
                             updatedAt = now
                         )
                     } else novel
@@ -98,6 +101,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     targetWordCount = targetWordCount.coerceAtLeast(1000),
                     coverImagePath = coverImagePath,
                     coverPresetId = coverPresetId,
+                    coverIs3D = coverIs3D,
                     chapters = listOf(
                         Chapter(
                             title = "الفصل الأول",
@@ -119,6 +123,66 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteNovel(novelId: String) {
         updateAndPersist { current ->
             current.copy(novels = current.novels.filterNot { it.id == novelId })
+        }
+    }
+
+    fun setWorldMapImage(novelId: String, imagePath: String?) {
+        updateAndPersist { current ->
+            current.copy(novels = current.novels.map { novel ->
+                if (novel.id == novelId) {
+                    novel.copy(worldMapImagePath = imagePath, updatedAt = System.currentTimeMillis())
+                } else novel
+            })
+        }
+    }
+
+    fun saveWorldMapPin(
+        novelId: String,
+        existingId: String? = null,
+        title: String,
+        note: String,
+        category: String,
+        xFraction: Float,
+        yFraction: Float
+    ) {
+        updateAndPersist { current ->
+            current.copy(novels = current.novels.map { novel ->
+                if (novel.id == novelId) {
+                    val updatedPins = if (existingId != null) {
+                        novel.worldMapPins.map { p ->
+                            if (p.id == existingId) p.copy(
+                                title = title.trim(),
+                                note = note.trim(),
+                                category = category,
+                                xFraction = xFraction.coerceIn(0.03f, 0.97f),
+                                yFraction = yFraction.coerceIn(0.03f, 0.97f)
+                            ) else p
+                        }
+                    } else {
+                        novel.worldMapPins + WorldMapPin(
+                            title = title.trim(),
+                            note = note.trim(),
+                            category = category,
+                            xFraction = xFraction.coerceIn(0.03f, 0.97f),
+                            yFraction = yFraction.coerceIn(0.03f, 0.97f)
+                        )
+                    }
+                    novel.copy(worldMapPins = updatedPins, updatedAt = System.currentTimeMillis())
+                } else novel
+            })
+        }
+    }
+
+    fun deleteWorldMapPin(novelId: String, pinId: String) {
+        updateAndPersist { current ->
+            current.copy(novels = current.novels.map { novel ->
+                if (novel.id == novelId) {
+                    novel.copy(
+                        worldMapPins = novel.worldMapPins.filterNot { it.id == pinId },
+                        updatedAt = System.currentTimeMillis()
+                    )
+                } else novel
+            })
         }
     }
 
@@ -286,7 +350,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         existingId: String? = null,
         title: String,
         category: String,
-        description: String
+        description: String,
+        imagePath: String?
     ) {
         updateAndPersist { current ->
             current.copy(novels = current.novels.map { novel ->
@@ -296,14 +361,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             if (e.id == existingId) e.copy(
                                 title = title.trim(),
                                 category = category,
-                                description = description.trim()
+                                description = description.trim(),
+                                imagePath = imagePath
                             ) else e
                         }
                     } else {
                         novel.worldEntries + WorldEntry(
                             title = title.trim(),
                             category = category,
-                            description = description.trim()
+                            description = description.trim(),
+                            imagePath = imagePath
                         )
                     }
                     novel.copy(worldEntries = updatedEntries, updatedAt = System.currentTimeMillis())
@@ -330,18 +397,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         existingId: String? = null,
         title: String,
         arcStage: String,
+        timelineLabel: String,
         details: String,
+        imagePath: String?,
+        tensionLevel: Int,
         isResolved: Boolean
     ) {
         updateAndPersist { current ->
             current.copy(novels = current.novels.map { novel ->
                 if (novel.id == novelId) {
+                    val nextOrder = (novel.plotNotes.maxOfOrNull { it.orderIndex } ?: -1) + 1
                     val updatedNotes = if (existingId != null) {
                         novel.plotNotes.map { n ->
                             if (n.id == existingId) n.copy(
                                 title = title.trim(),
                                 arcStage = arcStage,
+                                timelineLabel = timelineLabel.trim(),
                                 details = details.trim(),
+                                imagePath = imagePath,
+                                tensionLevel = tensionLevel.coerceIn(1, 5),
                                 isResolved = isResolved
                             ) else n
                         }
@@ -349,11 +423,33 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         novel.plotNotes + PlotNote(
                             title = title.trim(),
                             arcStage = arcStage,
+                            timelineLabel = timelineLabel.trim(),
                             details = details.trim(),
+                            imagePath = imagePath,
+                            tensionLevel = tensionLevel.coerceIn(1, 5),
+                            orderIndex = nextOrder,
                             isResolved = isResolved
                         )
                     }
                     novel.copy(plotNotes = updatedNotes, updatedAt = System.currentTimeMillis())
+                } else novel
+            })
+        }
+    }
+
+    fun movePlotNote(novelId: String, noteId: String, moveUp: Boolean) {
+        updateAndPersist { current ->
+            current.copy(novels = current.novels.map { novel ->
+                if (novel.id == novelId) {
+                    val sorted = novel.plotNotes.sortedBy { it.orderIndex }.toMutableList()
+                    val idx = sorted.indexOfFirst { it.id == noteId }
+                    val targetIdx = if (moveUp) idx - 1 else idx + 1
+                    if (idx >= 0 && targetIdx in sorted.indices) {
+                        val item = sorted.removeAt(idx)
+                        sorted.add(targetIdx, item)
+                        val reindexed = sorted.mapIndexed { i, p -> p.copy(orderIndex = i) }
+                        novel.copy(plotNotes = reindexed, updatedAt = System.currentTimeMillis())
+                    } else novel
                 } else novel
             })
         }
@@ -378,10 +474,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         updateAndPersist { current ->
             current.copy(novels = current.novels.map { novel ->
                 if (novel.id == novelId) {
-                    novel.copy(
-                        plotNotes = novel.plotNotes.filterNot { it.id == noteId },
-                        updatedAt = System.currentTimeMillis()
-                    )
+                    val remaining = novel.plotNotes
+                        .filterNot { it.id == noteId }
+                        .sortedBy { it.orderIndex }
+                        .mapIndexed { i, p -> p.copy(orderIndex = i) }
+                    novel.copy(plotNotes = remaining, updatedAt = System.currentTimeMillis())
                 } else novel
             })
         }

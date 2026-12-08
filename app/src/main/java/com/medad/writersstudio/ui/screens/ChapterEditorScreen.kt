@@ -1,7 +1,6 @@
 package com.medad.writersstudio.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloseFullscreen
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FindReplace
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.OpenInFull
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -73,12 +75,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -128,6 +132,7 @@ fun ChapterEditorScreen(
     var lastRecordedText by remember(chapter.id) { mutableStateOf(chapter.content) }
 
     var focusMode by remember { mutableStateOf(false) }
+    var readingPreviewMode by remember { mutableStateOf(false) }
     var showBibleSheet by remember { mutableStateOf(false) }
     var showAppearanceSheet by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
@@ -172,12 +177,18 @@ fun ChapterEditorScreen(
     }
 
     val editorFontFamily = if (settings.editorUseSerif) FontFamily.Serif else FontFamily.SansSerif
+    val proseAlignment = if (settings.editorJustifyText) TextAlign.Justify else TextAlign.Start
     val wordCount = remember(contentField.text) { countWords(contentField.text) }
     val charCount = contentField.text.length
     val readingMins = remember(wordCount) { estimateReadingMinutes(wordCount) }
     val sessionWordGain = (wordCount - sprintStartWords).coerceAtLeast(0)
+    val chapterOrdinal = remember(novel.chapters, chapter.id) {
+        val idx = novel.chapters.sortedBy { it.orderIndex }.indexOfFirst { it.id == chapter.id }
+        if (idx >= 0) "الفصل ${idx + 1}" else ""
+    }
 
     fun insertAtCursor(snippet: String, cursorBackOffset: Int = 0) {
+        if (readingPreviewMode) readingPreviewMode = false
         val current = contentField
         val sel = current.selection
         val start = minOf(sel.start, sel.end).coerceIn(0, current.text.length)
@@ -197,7 +208,6 @@ fun ChapterEditorScreen(
         }
     }
 
-    // Single clean IME-aware writing column — text is ALWAYS unobstructed above keyboard
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -205,7 +215,7 @@ fun ChapterEditorScreen(
             .systemBarsPadding()
             .imePadding()
     ) {
-        // 1. Quiet Editorial Top Toolbar (48dp touch targets)
+        // 1. Quiet Integrated Top Toolbar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -226,7 +236,7 @@ fun ChapterEditorScreen(
                     )
                 }
 
-                if (!focusMode) {
+                if (!focusMode && !readingPreviewMode) {
                     IconButton(
                         onClick = {
                             if (undoStack.isNotEmpty()) {
@@ -270,11 +280,7 @@ fun ChapterEditorScreen(
                 if (!focusMode) {
                     Box {
                         TextButton(onClick = { statusMenuExpanded = true }) {
-                            Text(
-                                text = status,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = appColors.ribbon
-                            )
+                            Text(status, style = MaterialTheme.typography.labelLarge, color = appColors.ribbon)
                         }
                         DropdownMenu(
                             expanded = statusMenuExpanded,
@@ -285,9 +291,7 @@ fun ChapterEditorScreen(
                                 DropdownMenuItem(
                                     text = { Text(st, color = appColors.inkPrimary) },
                                     trailingIcon = {
-                                        if (st == status) {
-                                            Icon(Icons.Outlined.Check, null, tint = appColors.ribbon, modifier = Modifier.size(MiraxIconSize.Sm))
-                                        }
+                                        if (st == status) Icon(Icons.Outlined.Check, null, tint = appColors.ribbon, modifier = Modifier.size(MiraxIconSize.Sm))
                                     },
                                     onClick = {
                                         status = st
@@ -298,37 +302,40 @@ fun ChapterEditorScreen(
                         }
                     }
 
-                    IconButton(onClick = { showSprintBar = !showSprintBar }) {
+                    // Toggle Printed Book-Page Reading Preview vs Writing Mode
+                    IconButton(onClick = { readingPreviewMode = !readingPreviewMode }) {
                         Icon(
-                            Icons.Outlined.Timer,
-                            contentDescription = "مؤقت الكتابة",
-                            tint = if (sprintRunning || showSprintBar) appColors.ribbon else canvasTheme.mutedColor,
+                            imageVector = if (readingPreviewMode) Icons.Outlined.Edit else Icons.Outlined.Visibility,
+                            contentDescription = if (readingPreviewMode) "العودة للكتابة" else "معاينة كصفحة كتاب",
+                            tint = if (readingPreviewMode) appColors.ribbon else canvasTheme.mutedColor,
                             modifier = Modifier.size(MiraxIconSize.Md)
                         )
                     }
-                    IconButton(onClick = { showFindReplace = !showFindReplace }) {
-                        Icon(
-                            Icons.Outlined.FindReplace,
-                            contentDescription = "بحث واستبدال",
-                            tint = if (showFindReplace) appColors.ribbon else canvasTheme.mutedColor,
-                            modifier = Modifier.size(MiraxIconSize.Md)
-                        )
+
+                    if (!readingPreviewMode) {
+                        IconButton(onClick = { showSprintBar = !showSprintBar }) {
+                            Icon(
+                                Icons.Outlined.Timer,
+                                contentDescription = "مؤقت الكتابة",
+                                tint = if (sprintRunning || showSprintBar) appColors.ribbon else canvasTheme.mutedColor,
+                                modifier = Modifier.size(MiraxIconSize.Md)
+                            )
+                        }
+                        IconButton(onClick = { showFindReplace = !showFindReplace }) {
+                            Icon(
+                                Icons.Outlined.FindReplace,
+                                contentDescription = "بحث واستبدال",
+                                tint = if (showFindReplace) appColors.ribbon else canvasTheme.mutedColor,
+                                modifier = Modifier.size(MiraxIconSize.Md)
+                            )
+                        }
                     }
+
                     IconButton(onClick = { showAppearanceSheet = true }) {
-                        Icon(
-                            Icons.Outlined.FormatSize,
-                            contentDescription = "إعدادات الخط والورق",
-                            tint = canvasTheme.textColor,
-                            modifier = Modifier.size(MiraxIconSize.Md)
-                        )
+                        Icon(Icons.Outlined.FormatSize, contentDescription = "إعدادات الخط والورق", tint = canvasTheme.textColor, modifier = Modifier.size(MiraxIconSize.Md))
                     }
                     IconButton(onClick = { showBibleSheet = true }) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.MenuBook,
-                            contentDescription = "مرجع الرواية",
-                            tint = canvasTheme.textColor,
-                            modifier = Modifier.size(MiraxIconSize.Md)
-                        )
+                        Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = "مرجع الرواية", tint = canvasTheme.textColor, modifier = Modifier.size(MiraxIconSize.Md))
                     }
                 }
                 IconButton(onClick = { focusMode = !focusMode }) {
@@ -343,153 +350,120 @@ fun ChapterEditorScreen(
         }
 
         if (!focusMode) {
-            HorizontalDivider(color = canvasTheme.hairlineColor)
+            HorizontalDivider(thickness = 0.5.dp, color = canvasTheme.hairlineColor)
         }
 
-        // 2. Writing Sprint Bar
-        AnimatedVisibility(visible = showSprintBar && !focusMode) {
+        // 2. Writing Sprint Timer Bar
+        AnimatedVisibility(visible = showSprintBar && !focusMode && !readingPreviewMode) {
             val mins = sprintRemainingSec / 60
             val secs = sprintRemainingSec % 60
-            Surface(
-                color = canvasTheme.surfaceColor,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                text = "%02d:%02d".format(mins, secs),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = appColors.ribbon
-                            )
-                            Text(
-                                text = "+$sessionWordGain كلمة في هذه الجلسة",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = appColors.sage
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf(15, 25, 45).forEach { m ->
-                                FilterChip(
-                                    selected = sprintDurationSec == m * 60,
-                                    onClick = {
-                                        sprintRunning = false
-                                        sprintDurationSec = m * 60
-                                        sprintRemainingSec = m * 60
-                                        sprintStartWords = wordCount
-                                    },
-                                    label = { Text("${m}د", style = MaterialTheme.typography.labelMedium) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = editorialChipColors()
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    if (!sprintRunning && sprintRemainingSec == sprintDurationSec) {
-                                        sprintStartWords = wordCount
-                                    }
-                                    sprintRunning = !sprintRunning
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = if (sprintRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                    contentDescription = if (sprintRunning) "إيقاف المؤقت" else "بدء المؤقت",
-                                    tint = appColors.ribbon,
-                                    modifier = Modifier.size(MiraxIconSize.Md)
-                                )
-                            }
-                            IconButton(
+            Column(modifier = Modifier.fillMaxWidth().background(canvasTheme.surfaceColor)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("%02d:%02d".format(mins, secs), style = MaterialTheme.typography.titleLarge, color = appColors.ribbon)
+                        Text("+$sessionWordGain كلمة في الجلسة", style = MaterialTheme.typography.labelMedium, color = appColors.sage)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf(15, 25, 45).forEach { m ->
+                            FilterChip(
+                                selected = sprintDurationSec == m * 60,
                                 onClick = {
                                     sprintRunning = false
-                                    sprintRemainingSec = sprintDurationSec
+                                    sprintDurationSec = m * 60
+                                    sprintRemainingSec = m * 60
                                     sprintStartWords = wordCount
-                                }
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Refresh,
-                                    contentDescription = "إعادة ضبط المؤقت",
-                                    tint = canvasTheme.mutedColor,
-                                    modifier = Modifier.size(MiraxIconSize.Sm)
-                                )
-                            }
+                                },
+                                label = { Text("${m}د", style = MaterialTheme.typography.labelMedium) },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = editorialChipColors()
+                            )
+                        }
+                        IconButton(onClick = {
+                            if (!sprintRunning && sprintRemainingSec == sprintDurationSec) sprintStartWords = wordCount
+                            sprintRunning = !sprintRunning
+                        }) {
+                            Icon(if (sprintRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = "تشغيل/إيقاف", tint = appColors.ribbon)
+                        }
+                        IconButton(onClick = {
+                            sprintRunning = false
+                            sprintRemainingSec = sprintDurationSec
+                            sprintStartWords = wordCount
+                        }) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = "إعادة ضبط", tint = canvasTheme.mutedColor, modifier = Modifier.size(MiraxIconSize.Sm))
                         }
                     }
-                    HorizontalDivider(color = canvasTheme.hairlineColor)
                 }
+                HorizontalDivider(thickness = 0.5.dp, color = canvasTheme.hairlineColor)
             }
         }
 
         // 3. Find & Replace Bar
-        AnimatedVisibility(visible = showFindReplace && !focusMode) {
+        AnimatedVisibility(visible = showFindReplace && !focusMode && !readingPreviewMode) {
             val matchCount = remember(contentField.text, findQuery) {
                 if (findQuery.isBlank()) 0
                 else Regex(Regex.escape(findQuery), RegexOption.IGNORE_CASE).findAll(contentField.text).count()
             }
-            Surface(
-                color = canvasTheme.surfaceColor,
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(canvasTheme.surfaceColor)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = findQuery,
-                            onValueChange = { findQuery = it },
-                            placeholder = { Text("بحث في الفصل...", style = MaterialTheme.typography.bodyMedium) },
-                            singleLine = true,
-                            colors = editorialTextFieldColors(),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "$matchCount",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (matchCount > 0) appColors.ribbon else canvasTheme.mutedColor
-                        )
-                        IconButton(onClick = { showFindReplace = false }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "إغلاق البحث", tint = canvasTheme.mutedColor, modifier = Modifier.size(MiraxIconSize.Sm))
-                        }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = findQuery,
+                        onValueChange = { findQuery = it },
+                        placeholder = { Text("بحث في الفصل...", style = MaterialTheme.typography.bodyMedium) },
+                        singleLine = true,
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("$matchCount", style = MaterialTheme.typography.labelLarge, color = if (matchCount > 0) appColors.ribbon else canvasTheme.mutedColor)
+                    IconButton(onClick = { showFindReplace = false }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "إغلاق", tint = canvasTheme.mutedColor, modifier = Modifier.size(MiraxIconSize.Sm))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = replaceQuery,
-                            onValueChange = { replaceQuery = it },
-                            placeholder = { Text("استبدال بـ...", style = MaterialTheme.typography.bodyMedium) },
-                            singleLine = true,
-                            colors = editorialTextFieldColors(),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                if (findQuery.isNotBlank() && matchCount > 0) {
-                                    undoStack.add(contentField.text)
-                                    redoStack.clear()
-                                    val replaced = contentField.text.replace(findQuery, replaceQuery, ignoreCase = true)
-                                    contentField = TextFieldValue(replaced, TextRange(replaced.length))
-                                    lastRecordedText = replaced
-                                }
-                            },
-                            enabled = findQuery.isNotBlank() && matchCount > 0,
-                            colors = ButtonDefaults.buttonColors(containerColor = appColors.ribbon, contentColor = appColors.onRibbon),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Text("استبدال الكل", style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                    HorizontalDivider(color = canvasTheme.hairlineColor)
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = replaceQuery,
+                        onValueChange = { replaceQuery = it },
+                        placeholder = { Text("استبدال بـ...", style = MaterialTheme.typography.bodyMedium) },
+                        singleLine = true,
+                        colors = editorialTextFieldColors(),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            if (findQuery.isNotBlank() && matchCount > 0) {
+                                undoStack.add(contentField.text)
+                                redoStack.clear()
+                                val replaced = contentField.text.replace(findQuery, replaceQuery, ignoreCase = true)
+                                contentField = TextFieldValue(replaced, TextRange(replaced.length))
+                                lastRecordedText = replaced
+                            }
+                        },
+                        enabled = findQuery.isNotBlank() && matchCount > 0,
+                        colors = ButtonDefaults.buttonColors(containerColor = appColors.ribbon, contentColor = appColors.onRibbon),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("استبدال الكل", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                HorizontalDivider(thickness = 0.5.dp, color = canvasTheme.hairlineColor)
             }
         }
 
-        // 4. Open Full-Bleed Literary Writing Sheet (Constrained readable measure on tablets!)
+        // 4. Open Literary Page — Writing Mode OR Printed Book-Page Reading Preview
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -499,7 +473,9 @@ fun ChapterEditorScreen(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) {
-                    runCatching { contentFocusRequester.requestFocus() }
+                    if (!readingPreviewMode) {
+                        runCatching { contentFocusRequester.requestFocus() }
+                    }
                 },
             contentAlignment = Alignment.TopCenter
         ) {
@@ -507,138 +483,243 @@ fun ChapterEditorScreen(
                 modifier = Modifier
                     .widthIn(max = 680.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .padding(horizontal = 24.dp, vertical = 22.dp)
             ) {
-                BasicTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    textStyle = TextStyle(
+                if (chapterOrdinal.isNotEmpty() && !focusMode) {
+                    Text(
+                        text = chapterOrdinal,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = appColors.ribbon
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+
+                if (readingPreviewMode) {
+                    // Book-Page Editorial Reading Preview
+                    Text(
+                        text = title.ifBlank { "فصل بدون عنوان" },
                         color = canvasTheme.titleColor,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        lineHeight = 34.sp,
-                        textDirection = TextDirection.Rtl,
-                        textAlign = TextAlign.Start
-                    ),
-                    cursorBrush = SolidColor(appColors.ribbon),
-                    decorationBox = { inner ->
-                        if (title.isEmpty()) {
-                            Text(
-                                text = "عنوان الفصل",
-                                color = canvasTheme.mutedColor.copy(alpha = 0.65f),
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp
-                            )
-                        }
-                        inner()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                        fontSize = 26.sp,
+                        lineHeight = 36.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .width(44.dp)
+                            .height(2.dp)
+                            .background(appColors.ribbon)
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                if (!focusMode) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    val paragraphs = contentField.text.split("\n")
+                    paragraphs.forEach { rawLine ->
+                        val trimmed = rawLine.trim()
+                        when {
+                            trimmed.isEmpty() -> Spacer(modifier = Modifier.height(10.dp))
+                            trimmed == "*   *   *" || trimmed == "* * *" || trimmed == "***" -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 18.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(modifier = Modifier.width(36.dp).height(1.dp).background(canvasTheme.hairlineColor))
+                                    Text(
+                                        text = "   *   *   *   ",
+                                        color = appColors.ribbon,
+                                        fontFamily = FontFamily.Serif,
+                                        fontSize = 16.sp
+                                    )
+                                    Box(modifier = Modifier.width(36.dp).height(1.dp).background(canvasTheme.hairlineColor))
+                                }
+                            }
+                            trimmed.startsWith("## ") -> {
+                                Text(
+                                    text = trimmed.removePrefix("## ").trim(),
+                                    color = canvasTheme.titleColor,
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = (settings.editorFontSizeSp + 2f).sp,
+                                    lineHeight = (settings.editorFontSizeSp * 1.6f).sp,
+                                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
+                                )
+                            }
+                            trimmed.startsWith("—") -> {
+                                Text(
+                                    text = trimmed,
+                                    color = canvasTheme.textColor,
+                                    fontFamily = editorFontFamily,
+                                    fontSize = settings.editorFontSizeSp.sp,
+                                    lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp,
+                                    textAlign = proseAlignment,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, bottom = 8.dp)
+                                )
+                            }
+                            else -> {
+                                Text(
+                                    text = trimmed,
+                                    color = canvasTheme.textColor,
+                                    fontFamily = editorFontFamily,
+                                    fontSize = settings.editorFontSizeSp.sp,
+                                    lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp,
+                                    textAlign = proseAlignment,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Active Pro Writing Mode
                     BasicTextField(
-                        value = summary,
-                        onValueChange = { summary = it },
+                        value = title,
+                        onValueChange = { title = it },
                         textStyle = TextStyle(
-                            color = canvasTheme.mutedColor,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
+                            color = canvasTheme.titleColor,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            lineHeight = 34.sp,
                             textDirection = TextDirection.Rtl,
                             textAlign = TextAlign.Start
                         ),
                         cursorBrush = SolidColor(appColors.ribbon),
                         decorationBox = { inner ->
-                            if (summary.isEmpty()) {
+                            if (title.isEmpty()) {
                                 Text(
-                                    text = "ملخص مختصر للمشهد (اختياري)...",
-                                    color = canvasTheme.mutedColor.copy(alpha = 0.55f),
-                                    fontSize = 14.sp
+                                    text = "عنوان الفصل",
+                                    color = canvasTheme.mutedColor.copy(alpha = 0.6f),
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 24.sp
                                 )
                             }
                             inner()
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (!focusMode) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        BasicTextField(
+                            value = summary,
+                            onValueChange = { summary = it },
+                            textStyle = TextStyle(
+                                color = canvasTheme.mutedColor,
+                                fontSize = 14.sp,
+                                fontStyle = FontStyle.Italic,
+                                lineHeight = 20.sp,
+                                textDirection = TextDirection.Rtl,
+                                textAlign = TextAlign.Start
+                            ),
+                            cursorBrush = SolidColor(appColors.ribbon),
+                            decorationBox = { inner ->
+                                if (summary.isEmpty()) {
+                                    Text(
+                                        text = "ملخص مختصر للمشهد (اختياري)...",
+                                        color = canvasTheme.mutedColor.copy(alpha = 0.5f),
+                                        fontSize = 14.sp,
+                                        fontStyle = FontStyle.Italic
+                                    )
+                                }
+                                inner()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(thickness = 0.8.dp, color = canvasTheme.hairlineColor)
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    BasicTextField(
+                        value = contentField,
+                        onValueChange = { contentField = it },
+                        textStyle = TextStyle(
+                            color = canvasTheme.textColor,
+                            fontFamily = editorFontFamily,
+                            fontSize = settings.editorFontSizeSp.sp,
+                            lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp,
+                            textDirection = TextDirection.Rtl,
+                            textAlign = proseAlignment
+                        ),
+                        cursorBrush = SolidColor(appColors.ribbon),
+                        decorationBox = { inner ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 320.dp)
+                            ) {
+                                if (contentField.text.isEmpty()) {
+                                    Text(
+                                        text = "ابدأ الكتابة هنا...",
+                                        color = canvasTheme.mutedColor.copy(alpha = 0.55f),
+                                        fontFamily = editorFontFamily,
+                                        fontSize = settings.editorFontSizeSp.sp,
+                                        lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(contentFocusRequester)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = canvasTheme.hairlineColor)
-                Spacer(modifier = Modifier.height(18.dp))
-
-                BasicTextField(
-                    value = contentField,
-                    onValueChange = { contentField = it },
-                    textStyle = TextStyle(
-                        color = canvasTheme.textColor,
-                        fontFamily = editorFontFamily,
-                        fontSize = settings.editorFontSizeSp.sp,
-                        lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp,
-                        textDirection = TextDirection.Rtl,
-                        textAlign = TextAlign.Start
-                    ),
-                    cursorBrush = SolidColor(appColors.ribbon),
-                    decorationBox = { inner ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 300.dp)
-                        ) {
-                            if (contentField.text.isEmpty()) {
-                                Text(
-                                    text = "ابدأ الكتابة هنا...",
-                                    color = canvasTheme.mutedColor.copy(alpha = 0.6f),
-                                    fontFamily = editorFontFamily,
-                                    fontSize = settings.editorFontSizeSp.sp,
-                                    lineHeight = (settings.editorFontSizeSp * settings.editorLineHeightMultiplier).sp
-                                )
-                            }
-                            inner()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(contentFocusRequester)
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(36.dp))
             }
         }
 
-        // 5. Arabic Literary Quick-Insert Bar + Quiet Status Strip
+        // 5. Seamless Integrated Editorial Accessory Bar (blends invisibly with paper — zero boxy chips!)
         if (!focusMode) {
-            HorizontalDivider(color = canvasTheme.hairlineColor)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(canvasTheme.surfaceColor)
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                EditorialQuickKey("« »", canvasTheme) { insertAtCursor("«»", cursorBackOffset = 1) }
-                EditorialQuickKey("— حوار", canvasTheme) {
-                    val prefix = if (contentField.text.isEmpty() || contentField.text.endsWith("\n")) "— " else "\n— "
-                    insertAtCursor(prefix)
-                }
-                EditorialQuickKey("…", canvasTheme) { insertAtCursor("…") }
-                EditorialQuickKey("،", canvasTheme) { insertAtCursor("، ") }
-                EditorialQuickKey("؛", canvasTheme) { insertAtCursor("؛ ") }
-                EditorialQuickKey("* * * فاصل مشهد", canvasTheme) {
-                    val prefix = if (contentField.text.isEmpty()) "*   *   *\n\n" else "\n\n*   *   *\n\n"
-                    insertAtCursor(prefix)
+            if (!readingPreviewMode) {
+                HorizontalDivider(thickness = 0.5.dp, color = canvasTheme.hairlineColor)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(canvasTheme.canvasColor)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SeamlessWritingAction("« »", canvasTheme) { insertAtCursor("«»", cursorBackOffset = 1) }
+                    SeamlessWritingAction("— حوار", canvasTheme) {
+                        val prefix = if (contentField.text.isEmpty() || contentField.text.endsWith("\n")) "— " else "\n— "
+                        insertAtCursor(prefix)
+                    }
+                    SeamlessDivider(canvasTheme)
+                    SeamlessWritingAction("،", canvasTheme) { insertAtCursor("، ") }
+                    SeamlessWritingAction("؛", canvasTheme) { insertAtCursor("؛ ") }
+                    SeamlessWritingAction("…", canvasTheme) { insertAtCursor("…") }
+                    SeamlessDivider(canvasTheme)
+                    SeamlessWritingAction("عنوان مشهد", canvasTheme) {
+                        val prefix = if (contentField.text.isEmpty()) "## " else "\n\n## "
+                        insertAtCursor(prefix)
+                    }
+                    SeamlessWritingAction("فاصل مشهد", canvasTheme, accent = appColors.ribbon) {
+                        val prefix = if (contentField.text.isEmpty()) "*   *   *\n\n" else "\n\n*   *   *\n\n"
+                        insertAtCursor(prefix)
+                    }
                 }
             }
 
-            HorizontalDivider(color = canvasTheme.hairlineColor)
+            HorizontalDivider(thickness = 0.5.dp, color = canvasTheme.hairlineColor)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(canvasTheme.canvasColor)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -648,15 +729,15 @@ fun ChapterEditorScreen(
                     color = canvasTheme.mutedColor
                 )
                 Text(
-                    text = saveLabel,
+                    text = if (readingPreviewMode) "معاينة الكتاب" else saveLabel,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (saveLabel == "محفوظ تلقائياً" || saveLabel == "محفوظ") appColors.sage else canvasTheme.mutedColor
+                    color = if (readingPreviewMode) appColors.ribbon else if (saveLabel.contains("محفوظ")) appColors.sage else canvasTheme.mutedColor
                 )
             }
         }
     }
 
-    // Typography & Paper Ambience Sheet
+    // Typography, Alignment & Paper Ambience Sheet
     if (showAppearanceSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAppearanceSheet = false },
@@ -706,6 +787,26 @@ fun ChapterEditorScreen(
                     }
                 }
 
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("محاذاة الفقرات", style = MaterialTheme.typography.labelMedium, color = appColors.inkSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !settings.editorJustifyText,
+                            onClick = { onUpdateSettings { it.copy(editorJustifyText = false) } },
+                            label = { Text("محاذاة لليمين", style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
+                        )
+                        FilterChip(
+                            selected = settings.editorJustifyText,
+                            onClick = { onUpdateSettings { it.copy(editorJustifyText = true) } },
+                            label = { Text("ضبط نص كتابي (Justify)", style = MaterialTheme.typography.labelMedium) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = editorialChipColors()
+                        )
+                    }
+                }
+
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("حجم الخط", style = MaterialTheme.typography.labelMedium, color = appColors.inkSecondary)
@@ -742,22 +843,14 @@ fun ChapterEditorScreen(
             onDismissRequest = { showBibleSheet = false },
             containerColor = appColors.surfaceElevated
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("مرجع الرواية", style = MaterialTheme.typography.titleLarge, color = appColors.inkPrimary)
-                    TextButton(onClick = { showBibleSheet = false }) {
-                        Text("إغلاق", color = appColors.inkSecondary)
-                    }
+                    TextButton(onClick = { showBibleSheet = false }) { Text("إغلاق", color = appColors.inkSecondary) }
                 }
 
                 TabRow(
@@ -784,10 +877,7 @@ fun ChapterEditorScreen(
                 }
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(320.dp)
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().height(320.dp).padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     when (bibleTab) {
@@ -826,7 +916,7 @@ fun ChapterEditorScreen(
                             if (novel.plotNotes.isEmpty()) {
                                 item { Text("لا توجد ملاحظات حبكة.", style = MaterialTheme.typography.bodyMedium, color = appColors.inkSecondary) }
                             } else {
-                                items(novel.plotNotes) { n ->
+                                items(novel.plotNotes.sortedBy { it.orderIndex }) { n ->
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(n.arcStage, style = MaterialTheme.typography.labelMedium, color = appColors.ribbon)
                                         Text(n.title, style = MaterialTheme.typography.titleMedium, color = appColors.inkPrimary)
@@ -844,23 +934,38 @@ fun ChapterEditorScreen(
     }
 }
 
+/**
+ * Seamless borderless editorial typography action key — zero visual clutter, 44dp+ touch height.
+ */
 @Composable
-private fun EditorialQuickKey(
+private fun SeamlessWritingAction(
     label: String,
     theme: EditorCanvasTheme,
+    accent: androidx.compose.ui.graphics.Color? = null,
     onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = theme.canvasColor,
-        border = BorderStroke(1.dp, theme.hairlineColor)
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = theme.textColor,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            color = accent ?: theme.textColor
         )
     }
+}
+
+@Composable
+private fun SeamlessDivider(theme: EditorCanvasTheme) {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 2.dp)
+            .width(1.dp)
+            .height(16.dp)
+            .background(theme.hairlineColor)
+    )
 }

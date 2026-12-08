@@ -14,7 +14,8 @@ data class StudioSettings(
     val editorThemeId: String = EditorCanvasTheme.CARBON_INK.id,
     val editorFontSizeSp: Float = 18f,
     val editorLineHeightMultiplier: Float = 1.75f,
-    val editorUseSerif: Boolean = true
+    val editorUseSerif: Boolean = true,
+    val editorJustifyText: Boolean = false
 )
 
 @Serializable
@@ -36,6 +37,9 @@ data class Novel(
     val targetWordCount: Int = 50000,
     val coverImagePath: String? = null,
     val coverPresetId: String = CoverPreset.MIDNIGHT_GOLD.id,
+    val coverIs3D: Boolean = false,
+    val worldMapImagePath: String? = null,
+    val worldMapPins: List<WorldMapPin> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
     val characters: List<CharacterCard> = emptyList(),
     val worldEntries: List<WorldEntry> = emptyList(),
@@ -53,6 +57,16 @@ data class Novel(
     val completedChaptersCount: Int
         get() = chapters.count { it.status == "مكتمل" }
 }
+
+@Serializable
+data class WorldMapPin(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val note: String = "",
+    val category: String = "أماكن ومواقع",
+    val xFraction: Float = 0.5f,
+    val yFraction: Float = 0.5f
+)
 
 @Serializable
 data class Chapter(
@@ -85,7 +99,8 @@ data class WorldEntry(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val category: String = "أماكن ومواقع",
-    val description: String = ""
+    val description: String = "",
+    val imagePath: String? = null
 )
 
 @Serializable
@@ -93,7 +108,11 @@ data class PlotNote(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val arcStage: String = "تصاعد الأحداث",
+    val timelineLabel: String = "",
     val details: String = "",
+    val imagePath: String? = null,
+    val tensionLevel: Int = 3,
+    val orderIndex: Int = 0,
     val isResolved: Boolean = false
 )
 
