@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -186,7 +185,7 @@ fun NovelEditorDialog(
         onDismissRequest = { if (step > 0) step-- else onDismiss() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = true
         )
     ) {
         Surface(
@@ -196,7 +195,6 @@ fun NovelEditorDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .systemBarsPadding()
                     .imePadding()
             ) {
                 // ── Top bar ──────────────────────────────────────────────
@@ -349,14 +347,19 @@ fun NovelEditorDialog(
                 }
 
                 // ── Action bar ───────────────────────────────────────────
-                HorizontalDivider(color = colors.hairline)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    color = colors.surface,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = colors.hairline)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                     OutlinedButton(
                         onClick = { if (step > 0) step-- else onDismiss() },
                         border = BorderStroke(1.dp, colors.hairline),
@@ -411,6 +414,8 @@ fun NovelEditorDialog(
                             contentDescription = null,
                             modifier = Modifier.size(MiraxIconSize.Sm)
                         )
+                    }
+                }
                     }
                 }
             }
